@@ -22,24 +22,76 @@ export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
 
-  const roleLabel = {
-    owner: 'Shop Owner',
-    technician: 'Technician',
-    customer: 'Customer',
-  }[user?.role] || 'User';
+  const roleMeta = {
+    owner: {
+      label: 'Shop Owner',
+      portalTitle: 'Owner Portal',
+      sidebarBg: 'bg-slate-900',
+      activeNav: 'bg-blue-600 text-white shadow-sm',
+      badge: 'bg-blue-50 text-blue-700 border-blue-200',
+      portalChip: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+      avatar: 'bg-blue-500/20 text-blue-300',
+    },
+    technician: {
+      label: 'Technician',
+      portalTitle: 'Tech Workbench',
+      sidebarBg: 'bg-indigo-950',
+      activeNav: 'bg-violet-600 text-white shadow-sm',
+      badge: 'bg-violet-50 text-violet-700 border-violet-200',
+      portalChip: 'bg-violet-500/20 text-violet-300 border-violet-500/30',
+      avatar: 'bg-violet-500/20 text-violet-300',
+    },
+    customer: {
+      label: 'Customer',
+      portalTitle: 'Customer Portal',
+      sidebarBg: 'bg-teal-950',
+      activeNav: 'bg-emerald-600 text-white shadow-sm',
+      badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      portalChip: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+      avatar: 'bg-emerald-500/20 text-emerald-300',
+    },
+  }[user?.role] || {
+    label: 'User',
+    portalTitle: 'Portal',
+    sidebarBg: 'bg-slate-900',
+    activeNav: 'bg-blue-600 text-white shadow-sm',
+    badge: 'bg-slate-100 text-slate-700 border-slate-200',
+    portalChip: 'bg-slate-700 text-slate-200 border-slate-600',
+    avatar: 'bg-blue-500/20 text-blue-300',
+  };
 
-  const navItems = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['owner', 'technician', 'customer'] },
-    { to: '/tickets', label: user?.role === 'technician' ? 'Assigned Jobs' : 'Repair Tickets', icon: Wrench, roles: ['owner', 'technician', 'customer'] },
-    { to: '/devices', label: 'Devices', icon: Smartphone, roles: ['owner', 'technician', 'customer'] },
-    { to: '/inventory', label: 'Spare Parts', icon: Boxes, roles: ['owner', 'technician'] },
-    { to: '/billing', label: 'Billing & Invoices', icon: Receipt, roles: ['owner', 'customer'] },
-    { to: '/ai-assistant', label: 'AI Assistant', icon: Cpu, roles: ['owner', 'technician', 'customer'] },
-    { to: '/analytics', label: 'Reports & Analytics', icon: BarChart3, roles: ['owner'] },
-    { to: '/users', label: 'Team & Customers', icon: Users, roles: ['owner'] },
-    { to: '/notifications', label: 'Notifications', icon: Bell, roles: ['owner', 'technician', 'customer'], badge: unreadCount },
-    { to: '/settings', label: 'Shop Settings', icon: Settings, roles: ['owner'] },
-  ].filter((item) => item.roles.includes(user?.role));
+  const navByRole = {
+    owner: [
+      { to: '/dashboard', label: 'Operations Overview', icon: LayoutDashboard },
+      { to: '/tickets', label: 'All Repair Requests', icon: Wrench },
+      { to: '/devices', label: 'Customer Devices', icon: Smartphone },
+      { to: '/inventory', label: 'Spare-Parts Inventory', icon: Boxes },
+      { to: '/billing', label: 'Billing & Payments', icon: Receipt },
+      { to: '/ai-assistant', label: 'AI Business Insights', icon: Cpu },
+      { to: '/analytics', label: 'Reports & Analytics', icon: BarChart3 },
+      { to: '/users', label: 'Team & Customers', icon: Users },
+      { to: '/notifications', label: 'Alerts & Updates', icon: Bell, badge: unreadCount },
+      { to: '/settings', label: 'Shop Settings', icon: Settings },
+    ],
+    technician: [
+      { to: '/dashboard', label: 'My Workbench', icon: LayoutDashboard },
+      { to: '/tickets', label: 'Assigned Jobs', icon: Wrench },
+      { to: '/devices', label: 'Job Devices', icon: Smartphone },
+      { to: '/inventory', label: 'Parts Stock', icon: Boxes },
+      { to: '/ai-assistant', label: 'AI Troubleshooting', icon: Cpu },
+      { to: '/notifications', label: 'Job Alerts', icon: Bell, badge: unreadCount },
+    ],
+    customer: [
+      { to: '/dashboard', label: 'My Repair Status', icon: LayoutDashboard },
+      { to: '/tickets', label: 'My Requests', icon: Wrench },
+      { to: '/devices', label: 'My Devices', icon: Smartphone },
+      { to: '/billing', label: 'Estimates & Invoices', icon: Receipt },
+      { to: '/ai-assistant', label: 'AI Symptom Check', icon: Cpu },
+      { to: '/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+    ],
+  };
+
+  const navItems = navByRole[user?.role] || navByRole.customer;
 
   const handleLogout = () => {
     logout();
@@ -58,16 +110,18 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-100 flex flex-col transition-transform lg:translate-x-0 lg:static ${
+        className={`no-print fixed inset-y-0 left-0 z-40 w-64 ${roleMeta.sidebarBg} text-slate-100 flex flex-col transition-transform lg:translate-x-0 lg:static ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between px-5 py-5 border-b border-slate-800">
+        <div className="flex items-center justify-between px-5 py-5 border-b border-white/10">
           <div className="flex items-center gap-2.5 min-w-0">
             <img src="/icon.svg" alt="ServiceSphere" className="h-8 w-8 rounded-lg shrink-0" />
             <div className="min-w-0">
               <p className="text-sm font-bold tracking-tight text-white truncate">ServiceSphere</p>
-              <p className="text-[11px] text-slate-400 truncate">AI Repair Platform</p>
+              <span className={`inline-flex mt-0.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${roleMeta.portalChip}`}>
+                {roleMeta.portalTitle}
+              </span>
             </div>
           </div>
           <button
@@ -90,8 +144,8 @@ export default function Layout() {
                 className={({ isActive }) =>
                   `flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                     isActive
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? roleMeta.activeNav
+                      : 'text-slate-200/80 hover:bg-white/10 hover:text-white'
                   }`
                 }
               >
@@ -109,20 +163,20 @@ export default function Layout() {
           })}
         </nav>
 
-        <div className="border-t border-slate-800 p-4">
+        <div className="border-t border-white/10 p-4">
           <div className="flex items-center gap-3 mb-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-blue-300 font-bold text-sm">
+            <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold text-sm ${roleMeta.avatar}`}>
               {(user?.full_name || 'U').slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white truncate">{user?.full_name}</p>
-              <p className="text-xs text-slate-400 truncate">{roleLabel}</p>
+              <p className="text-xs text-slate-300/80 truncate">{roleMeta.label}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition"
+            className="w-full flex items-center justify-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20 transition"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign Out
@@ -152,8 +206,8 @@ export default function Layout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <span className="hidden sm:inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-              {roleLabel}
+            <span className={`hidden sm:inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${roleMeta.badge}`}>
+              {roleMeta.label} &bull; {roleMeta.portalTitle}
             </span>
             <button
               type="button"

@@ -19,7 +19,7 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.7
       - key: SEED_DEMO_DATA
-        value: "false"
+        value: "true"
       - key: SECRET_KEY
         generateValue: true
       - key: JWT_SECRET_KEY

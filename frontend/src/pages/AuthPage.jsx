@@ -1,9 +1,48 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Cpu, LocateFixed, ShieldCheck, Smartphone, Wrench } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  Cpu,
+  LocateFixed,
+  ShieldCheck,
+  Smartphone,
+  User,
+  Wrench,
+} from 'lucide-react';
 import { reverseGeocode } from '../components/LocationPicker';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+
+const ROLE_PORTALS = [
+  {
+    key: 'owner',
+    label: 'Shop Owner',
+    desc: 'Operations, analytics & billing',
+    icon: ShieldCheck,
+    email: 'owner@servicesphere.local',
+    secret: 'Password123!',
+    accent: 'text-blue-600 bg-blue-50 border-blue-200',
+  },
+  {
+    key: 'technician',
+    label: 'Technician',
+    desc: 'Jobs, diagnosis & spare parts',
+    icon: Wrench,
+    email: 'alex.tech@servicesphere.local',
+    secret: 'Password123!',
+    accent: 'text-violet-600 bg-violet-50 border-violet-200',
+  },
+  {
+    key: 'customer',
+    label: 'Customer',
+    desc: 'Requests, approvals & tracking',
+    icon: User,
+    email: 'maya.customer@servicesphere.local',
+    secret: 'Password123!',
+    accent: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+  },
+];
 
 export default function AuthPage() {
   const { login, register, setupOwner } = useAuth();
@@ -12,6 +51,7 @@ export default function AuthPage() {
   const [checkingSetup, setCheckingSetup] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [mode, setMode] = useState('login');
+  const [selectedRole, setSelectedRole] = useState('owner');
   const [form, setForm] = useState({
     full_name: '',
     shop_name: '',
@@ -25,6 +65,7 @@ export default function AuthPage() {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [enteringRole, setEnteringRole] = useState('');
 
   useEffect(() => {
     api
@@ -73,6 +114,23 @@ export default function AuthPage() {
       setError(err.message || 'Authentication failed');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePortalEnter = async (portal) => {
+    setSelectedRole(portal.key);
+    setEnteringRole(portal.key);
+    setError('');
+    try {
+      await login(portal.email, portal.secret);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(
+        err.message ||
+          `Could not open ${portal.label} workspace. Please sign in with your email and password.`
+      );
+    } finally {
+      setEnteringRole('');
     }
   };
 
@@ -155,7 +213,7 @@ export default function AuthPage() {
 
       {/* Right Auth Form */}
       <div className="flex flex-col justify-center items-center p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-6">
+        <div className="w-full max-w-md space-y-5">
           <div className="lg:hidden flex items-center gap-2.5 justify-center">
             <img src="/icon.svg" alt="ServiceSphere" className="h-9 w-9 rounded-xl" />
             <span className="text-xl font-bold text-slate-900">ServiceSphere</span>
@@ -163,7 +221,7 @@ export default function AuthPage() {
 
           <div className="card p-6 sm:p-8">
             {checkingSetup ? (
-              <div className="py-12 text-center text-sm text-slate-500">Preparing secure sign-in...</div>
+              <div className="py-12 text-center text-sm text-slate-500">Loading ServiceSphere...</div>
             ) : needsSetup && mode === 'setup' ? (
               <>
                 <div className="flex items-center gap-2.5 mb-2">
@@ -297,7 +355,7 @@ export default function AuthPage() {
                 </h2>
                 <p className="text-sm text-slate-500 mt-1 mb-5">
                   {mode === 'login'
-                    ? 'Enter your credentials to access your dashboard.'
+                    ? 'Enter your credentials below or open a role portal.'
                     : 'Register to submit repair requests and track your devices.'}
                 </p>
 
@@ -307,7 +365,7 @@ export default function AuthPage() {
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
                   {mode === 'register' && (
                     <>
                       <div>
@@ -362,7 +420,7 @@ export default function AuthPage() {
                     <input
                       type="email"
                       required
-                      autoComplete="email"
+                      autoComplete="off"
                       className="input-field"
                       placeholder="name@example.com"
                       value={form.email}
@@ -376,7 +434,7 @@ export default function AuthPage() {
                       type="password"
                       required
                       minLength={6}
-                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                      autoComplete="new-password"
                       className="input-field"
                       placeholder="Enter your password"
                       value={form.password}
@@ -392,6 +450,47 @@ export default function AuthPage() {
                       : 'Create Customer Account'}
                   </button>
                 </form>
+
+                {mode === 'login' && (
+                  <div className="mt-6 pt-5 border-t border-slate-200">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-3">
+                      Explore Role Portals (Instant Access)
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {ROLE_PORTALS.map((portal) => {
+                        const Icon = portal.icon;
+                        const active = selectedRole === portal.key;
+                        const busy = enteringRole === portal.key;
+                        return (
+                          <button
+                            key={portal.key}
+                            type="button"
+                            disabled={Boolean(enteringRole)}
+                            onClick={() => handlePortalEnter(portal)}
+                            className={`rounded-xl border p-3 text-left transition hover:shadow-sm disabled:opacity-60 ${
+                              active
+                                ? 'border-blue-300 bg-blue-50/40'
+                                : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-1.5">
+                              <span className={`inline-flex rounded-lg border p-1.5 ${portal.accent}`}>
+                                <Icon className="h-3.5 w-3.5" />
+                              </span>
+                              <ArrowRight className="h-3 w-3 text-slate-400" />
+                            </div>
+                            <p className="text-xs font-bold text-slate-900">
+                              {busy ? 'Opening...' : portal.label}
+                            </p>
+                            <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                              {portal.desc}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
