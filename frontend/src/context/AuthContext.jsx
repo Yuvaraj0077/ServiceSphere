@@ -43,6 +43,14 @@ export function AuthProvider({ children }) {
     loadSession();
   }, [loadSession]);
 
+  useEffect(() => {
+    if (!user) return undefined;
+    const interval = setInterval(() => {
+      refreshNotifications();
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [user, refreshNotifications]);
+
   const login = async (email, password, expectedRole) => {
     const payload = { email, password };
     if (expectedRole) payload.expected_role = expectedRole;

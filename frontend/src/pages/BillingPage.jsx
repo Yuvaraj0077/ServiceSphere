@@ -23,6 +23,9 @@ export default function BillingPage() {
     try {
       const data = await api.get('/billing/invoices');
       setInvoices(data.invoices || []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Could not load invoices.');
     } finally {
       setLoading(false);
     }
@@ -56,6 +59,12 @@ export default function BillingPage() {
           View repair invoices, spare-parts breakdowns, payment history, and printable receipts.
         </p>
       </div>
+
+      {error && !payTarget && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-10 text-center text-sm text-slate-500">Loading invoices...</div>

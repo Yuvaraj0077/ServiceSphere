@@ -208,8 +208,9 @@ export default function Layout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <span className={`hidden sm:inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${roleMeta.badge}`}>
-              {roleMeta.label} &bull; {roleMeta.portalTitle}
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-bold whitespace-nowrap ${roleMeta.badge}`}>
+              <span className="sm:hidden">{roleMeta.label}</span>
+              <span className="hidden sm:inline">{roleMeta.label} &bull; {roleMeta.portalTitle}</span>
             </span>
             <button
               type="button"

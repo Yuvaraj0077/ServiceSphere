@@ -100,6 +100,17 @@ def record_payment(invoice_id):
     if amount <= 0:
         return jsonify({"error": "Payment amount must be greater than zero."}), 400
 
+    balance_due = max(0.0, (invoice.total_amount or 0.0) - (invoice.amount_paid or 0.0))
+    if invoice.total_amount > 0 and amount > balance_due + 0.01:
+        return (
+            jsonify(
+                {
+                    "error": f"Payment exceeds remaining balance due ({balance_due:.2f})."
+                }
+            ),
+            400,
+        )
+
     method = (data.get("method") or "card").strip().lower()
     payment = Payment(
         invoice_id=invoice.id,

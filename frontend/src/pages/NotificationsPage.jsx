@@ -10,6 +10,7 @@ export default function NotificationsPage() {
   const { setUnreadCount } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -17,6 +18,9 @@ export default function NotificationsPage() {
       const data = await api.get('/notifications');
       setItems(data.notifications || []);
       setUnreadCount(data.unread_count || 0);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Could not load notifications.');
     } finally {
       setLoading(false);
     }
@@ -27,13 +31,21 @@ export default function NotificationsPage() {
   }, [load]);
 
   const markRead = async (id) => {
-    await api.post(`/notifications/${id}/read`);
-    load();
+    try {
+      await api.post(`/notifications/${id}/read`);
+      load();
+    } catch (err) {
+      setError(err.message || 'Could not update notification.');
+    }
   };
 
   const markAllRead = async () => {
-    await api.post('/notifications/read-all');
-    load();
+    try {
+      await api.post('/notifications/read-all');
+      load();
+    } catch (err) {
+      setError(err.message || 'Could not mark notifications read.');
+    }
   };
 
   return (
@@ -51,6 +63,12 @@ export default function NotificationsPage() {
           </button>
         )}
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-10 text-center text-sm text-slate-500">Loading notifications...</div>

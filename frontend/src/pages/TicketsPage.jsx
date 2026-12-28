@@ -59,6 +59,9 @@ export default function TicketsPage() {
       if (search) qs.set('search', search);
       const data = await api.get(`/tickets?${qs.toString()}`);
       setTickets(data.tickets || []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Could not load repair tickets.');
     } finally {
       setLoading(false);
     }
@@ -136,10 +139,14 @@ export default function TicketsPage() {
       const ticketId = created.ticket.id;
 
       if (imageFile) {
-        const fd = new FormData();
-        fd.append('file', imageFile);
-        fd.append('kind', 'damage');
-        await api.post(`/tickets/${ticketId}/attachments`, fd);
+        try {
+          const fd = new FormData();
+          fd.append('file', imageFile);
+          fd.append('kind', 'damage');
+          await api.post(`/tickets/${ticketId}/attachments`, fd);
+        } catch {
+          // Ticket was already created; do not block navigation or risk duplicate submission
+        }
       }
 
       handleCloseModal();
@@ -192,6 +199,12 @@ export default function TicketsPage() {
           ))}
         </select>
       </div>
+
+      {error && !modalOpen && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-10 text-center text-sm text-slate-500">Loading repair tickets...</div>

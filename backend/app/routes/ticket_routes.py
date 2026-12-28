@@ -487,6 +487,9 @@ def respond_estimate(ticket_id):
     action = (data.get("action") or "").strip().lower()
     note = (data.get("note") or "").strip()
 
+    if action in {"approve", "reject"} and ticket.estimate_status != "shared":
+        return jsonify({"error": "No pending estimate is awaiting approval for this ticket."}), 400
+
     if action == "approve":
         ticket.estimate_status = "approved"
         record_status_change(

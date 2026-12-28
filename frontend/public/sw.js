@@ -1,4 +1,4 @@
-const CACHE_NAME = 'servicesphere-shell-v5';
+const CACHE_NAME = 'servicesphere-shell-v6';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

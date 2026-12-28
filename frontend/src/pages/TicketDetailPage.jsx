@@ -187,10 +187,13 @@ export default function TicketDetailPage() {
   };
 
   const handleRemovePart = async (tpId) => {
+    setError('');
     try {
       const res = await api.delete(`/tickets/${id}/parts/${tpId}`);
       setTicket(res.ticket);
       setEstForm((prev) => ({ ...prev, estimated_parts: res.ticket.estimated_parts }));
+      const partsRes = await api.get('/inventory/parts');
+      setPartsCatalog(partsRes.parts || []);
       flash('Part removed and returned to inventory.');
     } catch (err) {
       setError(err.message);
@@ -342,7 +345,9 @@ export default function TicketDetailPage() {
       {(isCustomer || isOwner) && ticket.estimate_status === 'shared' && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-sm font-bold text-amber-950">Estimate Ready for Approval</h3>
+            <h3 className="text-sm font-bold text-amber-950">
+              {isOwner ? 'Estimate Sent — Awaiting Customer Approval' : 'Estimate Ready for Approval'}
+            </h3>
             <p className="text-xs text-amber-900 mt-0.5">
               Labor: {formatCurrency(ticket.estimated_labor, symbol)} • Parts: {formatCurrency(ticket.estimated_parts, symbol)} •{' '}
               <strong>Total: {formatCurrency(ticket.estimated_total, symbol)}</strong>
@@ -351,10 +356,10 @@ export default function TicketDetailPage() {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button type="button" onClick={() => handleEstimateDecision('approve')} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              <CheckCircle2 className="h-4 w-4" /> Approve
+              <CheckCircle2 className="h-4 w-4" /> {isOwner ? 'Mark Approved' : 'Approve'}
             </button>
             <button type="button" onClick={() => handleEstimateDecision('reject')} className="btn-danger">
-              <XCircle className="h-4 w-4" /> Reject
+              <XCircle className="h-4 w-4" /> {isOwner ? 'Mark Rejected' : 'Reject'}
             </button>
           </div>
         </div>

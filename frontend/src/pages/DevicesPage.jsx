@@ -31,6 +31,9 @@ export default function DevicesPage() {
       const qs = catFilter ? `?category=${encodeURIComponent(catFilter)}` : '';
       const data = await api.get(`/devices${qs}`);
       setDevices(data.devices || []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Could not load devices.');
     } finally {
       setLoading(false);
     }
@@ -95,10 +98,24 @@ export default function DevicesPage() {
         ))}
       </div>
 
+      {error && !modalOpen && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+
       {loading ? (
         <div className="p-10 text-center text-sm text-slate-500">Loading devices...</div>
       ) : devices.length === 0 ? (
-        <EmptyState icon={Smartphone} title="No devices registered" description="Add a device to start tracking its repair history." />
+        <EmptyState
+          icon={Smartphone}
+          title={user?.role === 'technician' ? 'No assigned job devices yet' : 'No devices registered'}
+          description={
+            user?.role === 'technician'
+              ? 'Devices appear here once the Shop Owner assigns repair jobs to you.'
+              : 'Add a device to start tracking its repair history.'
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {devices.map((d) => {
