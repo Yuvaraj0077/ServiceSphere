@@ -342,13 +342,13 @@ export default function AuthPage() {
                   )}
                 </div>
 
-                {selectedPortal === 'customer' && (mode === 'login' || mode === 'register') && (
+                {selectedPortal === 'customer' && (
                   <div className="flex rounded-lg bg-slate-100 p-1 mb-5">
                     <button
                       type="button"
                       onClick={() => switchMode('login')}
                       className={`flex-1 rounded-md py-2 text-xs font-semibold transition ${
-                        mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                        mode !== 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
                       }`}
                     >
                       Sign In
@@ -584,6 +584,21 @@ export default function AuthPage() {
                       className="text-xs font-semibold text-slate-600 hover:text-slate-900 hover:underline"
                     >
                       &larr; Back to password sign in
+                    </button>
+                  </div>
+                )}
+
+                {selectedPortal !== 'customer' && (
+                  <div className="mt-4 pt-4 border-t border-slate-100 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPortal('customer');
+                        switchMode('register');
+                      }}
+                      className="text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                      New customer? Create a Customer account &rarr;
                     </button>
                   </div>
                 )}
