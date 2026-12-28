@@ -22,6 +22,7 @@ export default function SettingsPage() {
     ai_image_assist: true,
   });
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,15 +30,21 @@ export default function SettingsPage() {
       .then((d) => {
         if (d.settings) setForm(d.settings);
       })
+      .catch((err) => setError(err.message || 'Could not load shop settings.'))
       .finally(() => setLoading(false));
   }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = await api.put('/settings', form);
-    setSettings(res.settings);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    setError('');
+    try {
+      const res = await api.put('/settings', form);
+      setSettings(res.settings);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      setError(err.message || 'Could not save settings.');
+    }
   };
 
   if (loading) {
@@ -56,6 +63,11 @@ export default function SettingsPage() {
       {saved && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">
           Shop settings saved successfully.
+        </div>
+      )}
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700">
+          {error}
         </div>
       )}
 

@@ -8,13 +8,20 @@ import { PRIORITY_STYLES, STATUS_STYLES, formatDate } from '../lib/constants';
 export default function TechnicianDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/analytics/dashboard').then(setData).finally(() => setLoading(false));
+    api.get('/analytics/dashboard')
+      .then(setData)
+      .catch((err) => setError(err.message || 'Could not load technician workbench.'))
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
     return <div className="p-10 text-center text-sm text-slate-500">Loading technician workbench...</div>;
+  }
+  if (error) {
+    return <div className="card p-6 text-sm text-rose-700 bg-rose-50 border-rose-200">{error}</div>;
   }
 
   const kpis = data?.kpis || {};

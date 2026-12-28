@@ -50,10 +50,23 @@ def create_app(config_class=Config):
     def file_too_large(_err):
         return jsonify({"error": "Uploaded file exceeds the maximum allowed size (10 MB)."}), 413
 
+    @app.errorhandler(404)
+    def not_found(_err):
+        return jsonify({"error": "Requested resource not found."}), 404
+
+    @app.errorhandler(405)
+    def method_not_allowed(_err):
+        return jsonify({"error": "Method not allowed for this endpoint."}), 405
+
+    @app.errorhandler(500)
+    def internal_error(_err):
+        db.session.rollback()
+        return jsonify({"error": "An internal server error occurred. Please try again."}), 500
+
     with app.app_context():
         db.create_all()
         _ensure_location_columns(db)
-        if app.config.get("SEED_DEMO_DATA", True):
+        if app.config.get("SEED_DEMO_DATA", False):
             from app.seed import seed_database
 
             seed_database()

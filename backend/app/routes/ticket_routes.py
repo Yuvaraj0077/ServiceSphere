@@ -39,6 +39,15 @@ def _parse_coord(value):
         return None
 
 
+def _parse_int(value):
+    if value in (None, ""):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 @ticket_bp.route("", methods=["GET"])
 @token_required
 def list_tickets():
@@ -64,7 +73,10 @@ def list_tickets():
         if tech_id == "unassigned":
             query = query.filter(RepairTicket.technician_id.is_(None))
         else:
-            query = query.filter_by(technician_id=int(tech_id))
+            parsed_tech = _parse_int(tech_id)
+            if parsed_tech is None:
+                return jsonify({"error": "Invalid technician_id parameter."}), 400
+            query = query.filter_by(technician_id=parsed_tech)
 
     search = (request.args.get("search") or "").strip().lower()
     tickets = query.order_by(RepairTicket.created_at.desc()).all()
@@ -99,14 +111,20 @@ def create_ticket():
 
     customer_id = user.id
     if user.role == "owner" and data.get("customer_id"):
-        cust = User.query.get(int(data["customer_id"]))
+        cid = _parse_int(data["customer_id"])
+        if cid is None:
+            return jsonify({"error": "Invalid customer_id."}), 400
+        cust = User.query.get(cid)
         if not cust:
             return jsonify({"error": "Customer not found."}), 404
         customer_id = cust.id
 
     device = None
     if data.get("device_id"):
-        device = Device.query.get(int(data["device_id"]))
+        did = _parse_int(data["device_id"])
+        if did is None:
+            return jsonify({"error": "Invalid device_id."}), 400
+        device = Device.query.get(did)
         if not device:
             return jsonify({"error": "Selected device not found."}), 404
         if user.role == "customer" and device.customer_id != user.id:
@@ -470,7 +488,10 @@ def add_ticket_part(ticket_id):
         return jsonify({"error": "Forbidden"}), 403
 
     data = request.get_json(silent=True) or {}
-    part = Part.query.get_or_404(int(data.get("part_id", 0)))
+    pid = _parse_int(data.get("part_id"))
+    if pid is None:
+        return jsonify({"error": "Please select a valid spare part."}), 400
+    part = Part.query.get_or_404(pid)
     try:
         qty = int(data.get("quantity", 1))
     except (TypeError, ValueError):

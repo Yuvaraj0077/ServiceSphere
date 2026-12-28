@@ -92,12 +92,15 @@ def update_part(part_id):
     for field in ("name", "category", "device_compatibility", "supplier"):
         if field in data:
             setattr(part, field, (data[field] or "").strip())
-    if "reorder_level" in data:
-        part.reorder_level = max(0, int(data["reorder_level"]))
-    if "unit_cost" in data:
-        part.unit_cost = max(0.0, float(data["unit_cost"]))
-    if "unit_price" in data:
-        part.unit_price = max(0.0, float(data["unit_price"]))
+    try:
+        if "reorder_level" in data:
+            part.reorder_level = max(0, int(data["reorder_level"]))
+        if "unit_cost" in data:
+            part.unit_cost = max(0.0, float(data["unit_cost"]))
+        if "unit_price" in data:
+            part.unit_price = max(0.0, float(data["unit_price"]))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Numeric fields must be valid numbers."}), 400
 
     db.session.commit()
     return jsonify({"part": part.to_dict()})
@@ -139,6 +142,9 @@ def list_transactions():
     part_id = request.args.get("part_id")
     query = PartTransaction.query
     if part_id:
-        query = query.filter_by(part_id=int(part_id))
+        try:
+            query = query.filter_by(part_id=int(part_id))
+        except ValueError:
+            return jsonify({"error": "Invalid part_id parameter."}), 400
     txs = query.order_by(PartTransaction.created_at.desc()).limit(100).all()
     return jsonify({"transactions": [t.to_dict() for t in txs]})

@@ -158,7 +158,13 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {parts.map((p) => (
+                {parts.length === 0 ? (
+                  <tr>
+                    <td colSpan={isOwner ? 6 : 5} className="px-5 py-10 text-center text-sm text-slate-500">
+                      No spare parts in inventory yet. {isOwner ? 'Click "Add Spare Part" to begin.' : ''}
+                    </td>
+                  </tr>
+                ) : parts.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70 transition">
                     <td className="px-5 py-3.5">
                       <p className="font-semibold text-slate-900">{p.name}</p>
@@ -211,7 +217,13 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {transactions.map((tx) => (
+                {transactions.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-500">
+                      No inventory transactions recorded yet.
+                    </td>
+                  </tr>
+                ) : transactions.map((tx) => (
                   <tr key={tx.id}>
                     <td className="px-5 py-3 text-xs text-slate-500 whitespace-nowrap">{formatDateTime(tx.created_at)}</td>
                     <td className="px-5 py-3">

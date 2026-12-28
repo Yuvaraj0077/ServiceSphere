@@ -46,10 +46,13 @@ def generate_invoice(ticket_id):
     settings = get_shop_settings()
 
     parts_sum = sum((tp.quantity or 0) * (tp.unit_price or 0.0) for tp in ticket.parts_used.all())
-    labor_amount = float(data.get("labor_amount", ticket.estimated_labor or settings.default_labor_rate))
-    parts_amount = float(data.get("parts_amount", parts_sum or ticket.estimated_parts or 0.0))
-    discount_amount = max(0.0, float(data.get("discount_amount", 0.0)))
-    tax_rate = float(data.get("tax_rate", settings.tax_rate))
+    try:
+        labor_amount = max(0.0, float(data.get("labor_amount", ticket.estimated_labor or settings.default_labor_rate)))
+        parts_amount = max(0.0, float(data.get("parts_amount", parts_sum or ticket.estimated_parts or 0.0)))
+        discount_amount = max(0.0, float(data.get("discount_amount", 0.0)))
+        tax_rate = max(0.0, float(data.get("tax_rate", settings.tax_rate)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invoice amounts and tax rate must be valid numbers."}), 400
     notes = (data.get("notes") or f"Standard {settings.warranty_days}-day repair warranty applies.").strip()
 
     invoice = Invoice.query.filter_by(ticket_id=ticket.id).first()

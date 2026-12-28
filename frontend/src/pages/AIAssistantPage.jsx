@@ -16,6 +16,7 @@ export default function AIAssistantPage() {
   const [imgLoading, setImgLoading] = useState(false);
 
   const [insights, setInsights] = useState(null);
+  const [aiError, setAiError] = useState('');
 
   useEffect(() => {
     if (user?.role === 'owner' || user?.role === 'technician') {
@@ -26,10 +27,13 @@ export default function AIAssistantPage() {
   const handleClassify = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
+    setAiError('');
     setClassLoading(true);
     try {
       const res = await api.post('/ai/classify', { text, device_category: deviceCategory });
       setClassResult(res);
+    } catch (err) {
+      setAiError(err.message || 'Issue classification failed.');
     } finally {
       setClassLoading(false);
     }
@@ -38,12 +42,15 @@ export default function AIAssistantPage() {
   const handleAnalyzeImage = async (e) => {
     e.preventDefault();
     if (!imgFile) return;
+    setAiError('');
     setImgLoading(true);
     try {
       const fd = new FormData();
       fd.append('file', imgFile);
       const res = await api.post('/ai/analyze-image', fd);
       setImgResult(res);
+    } catch (err) {
+      setAiError(err.message || 'Image analysis failed.');
     } finally {
       setImgLoading(false);
     }
@@ -60,6 +67,12 @@ export default function AIAssistantPage() {
           Scikit-learn issue classification, troubleshooting suggestions, OpenCV image damage screening, and business insights.
         </p>
       </div>
+
+      {aiError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {aiError}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Issue Classifier */}
@@ -194,6 +207,11 @@ export default function AIAssistantPage() {
             <Lightbulb className="h-4 w-4 text-amber-500" />
             <h2 className="text-base font-bold text-slate-900">Operational &amp; Business Insights</h2>
           </div>
+          {(insights.insights || []).length === 0 ? (
+            <p className="text-xs text-slate-500">
+              Insights will populate automatically as repair tickets and spare-parts transactions are logged.
+            </p>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {(insights.insights || []).map((item, idx) => (
               <div
@@ -211,6 +229,7 @@ export default function AIAssistantPage() {
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
     </div>

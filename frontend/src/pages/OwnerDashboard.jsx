@@ -18,6 +18,7 @@ export default function OwnerDashboard() {
   const [data, setData] = useState(null);
   const [insights, setInsights] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     Promise.all([api.get('/analytics/dashboard'), api.get('/ai/insights')])
@@ -25,11 +26,15 @@ export default function OwnerDashboard() {
         setData(dash);
         setInsights(ai);
       })
+      .catch((err) => setError(err.message || 'Could not load dashboard data.'))
       .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
     return <div className="p-10 text-center text-sm text-slate-500">Loading shop dashboard...</div>;
+  }
+  if (error) {
+    return <div className="card p-6 text-sm text-rose-700 bg-rose-50 border-rose-200">{error}</div>;
   }
 
   const kpis = data?.kpis || {};
@@ -106,7 +111,13 @@ export default function OwnerDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(data?.recent_tickets || []).map((t) => (
+                {(data?.recent_tickets || []).length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-5 py-10 text-center text-sm text-slate-500">
+                      No repair requests yet. Create your first ticket or wait for customer submissions.
+                    </td>
+                  </tr>
+                ) : (data?.recent_tickets || []).map((t) => (
                   <tr key={t.id} className="hover:bg-slate-50/70 transition">
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       <Link to={`/tickets/${t.id}`} className="font-semibold text-blue-600 hover:underline">
@@ -154,7 +165,11 @@ export default function OwnerDashboard() {
               </Link>
             </div>
             <div className="space-y-2.5">
-              {(insights?.insights || []).slice(0, 4).map((item, i) => (
+              {(insights?.insights || []).length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  AI insights will appear automatically once repair tickets and spare parts are recorded.
+                </p>
+              ) : (insights?.insights || []).slice(0, 4).map((item, i) => (
                 <div
                   key={i}
                   className={`rounded-lg border p-3 text-xs ${

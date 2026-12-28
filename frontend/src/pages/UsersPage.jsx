@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Users } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import Modal from '../components/Modal';
 import { api } from '../lib/api';
 import { formatDate } from '../lib/constants';
@@ -41,8 +41,13 @@ export default function UsersPage() {
   };
 
   const toggleActive = async (u) => {
-    await api.put(`/users/${u.id}`, { is_active: !u.is_active });
-    load();
+    setError('');
+    try {
+      await api.put(`/users/${u.id}`, { is_active: !u.is_active });
+      load();
+    } catch (err) {
+      setError(err.message || 'Could not update user status.');
+    }
   };
 
   return (
@@ -80,6 +85,12 @@ export default function UsersPage() {
           </button>
         ))}
       </div>
+
+      {error && !modalOpen && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-10 text-center text-sm text-slate-500">Loading users...</div>

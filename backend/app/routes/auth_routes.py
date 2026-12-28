@@ -261,7 +261,9 @@ def update_user(user_id):
             return jsonify({"error": "You cannot deactivate your own account."}), 400
         user.is_active = bool(data["is_active"])
     if data.get("password"):
-        user.password_hash = hash_password(data["password"])
+        if len(str(data["password"])) < 8:
+            return jsonify({"error": "Password must be at least 8 characters."}), 400
+        user.password_hash = hash_password(str(data["password"]))
 
     db.session.commit()
     return jsonify({"user": user.to_dict()})

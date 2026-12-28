@@ -16,7 +16,10 @@ def list_devices():
     elif user.role == "owner":
         cust_id = request.args.get("customer_id")
         if cust_id:
-            query = query.filter_by(customer_id=int(cust_id))
+            try:
+                query = query.filter_by(customer_id=int(cust_id))
+            except ValueError:
+                return jsonify({"error": "Invalid customer_id parameter."}), 400
     elif user.role == "technician":
         ticket_device_ids = [
             t.device_id for t in RepairTicket.query.filter_by(technician_id=user.id).all()
@@ -50,7 +53,10 @@ def create_device():
 
     customer_id = user.id
     if user.role == "owner" and data.get("customer_id"):
-        target = User.query.get(int(data["customer_id"]))
+        try:
+            target = User.query.get(int(data["customer_id"]))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid customer_id."}), 400
         if not target:
             return jsonify({"error": "Selected customer not found."}), 404
         customer_id = target.id

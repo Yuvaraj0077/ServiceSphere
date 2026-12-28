@@ -25,13 +25,20 @@ export default function AnalyticsPage() {
   const symbol = settings?.currency_symbol || '$';
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/analytics/reports').then(setReport).finally(() => setLoading(false));
+    api.get('/analytics/reports')
+      .then(setReport)
+      .catch((err) => setError(err.message || 'Could not load analytics report.'))
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
     return <div className="p-10 text-center text-sm text-slate-500">Generating analytics report...</div>;
+  }
+  if (error) {
+    return <div className="card p-6 text-sm text-rose-700 bg-rose-50 border-rose-200">{error}</div>;
   }
 
   const s = report?.summary || {};
@@ -61,7 +68,10 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card p-5">
           <h2 className="text-sm font-bold text-slate-900 mb-4">Common Repair Problems (AI Categorized)</h2>
-          <div className="h-64">
+          <div className="h-64 flex items-center justify-center">
+            {(report?.common_problems || []).length === 0 ? (
+              <p className="text-xs text-slate-400">No repair problem data yet.</p>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={report?.common_problems || []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -71,12 +81,16 @@ export default function AnalyticsPage() {
                 <Bar dataKey="count" fill="#2563eb" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </div>
         </div>
 
         <div className="card p-5">
           <h2 className="text-sm font-bold text-slate-900 mb-4">Frequently Repaired Device Categories</h2>
-          <div className="h-64">
+          <div className="h-64 flex items-center justify-center">
+            {(report?.by_category || []).length === 0 ? (
+              <p className="text-xs text-slate-400">No device category data yet.</p>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={report?.by_category || []} dataKey="count" nameKey="category" outerRadius={90} label>
@@ -88,12 +102,16 @@ export default function AnalyticsPage() {
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
+            )}
           </div>
         </div>
 
         <div className="card p-5">
           <h2 className="text-sm font-bold text-slate-900 mb-4">Technician Workload</h2>
-          <div className="h-64">
+          <div className="h-64 flex items-center justify-center">
+            {(report?.technician_workload || []).length === 0 ? (
+              <p className="text-xs text-slate-400">Add technicians in Team &amp; Customers to track workload.</p>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={report?.technician_workload || []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -105,12 +123,16 @@ export default function AnalyticsPage() {
                 <Bar dataKey="completed" fill="#10b981" radius={[4, 4, 0, 0]} name="Completed" />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </div>
         </div>
 
         <div className="card p-5">
           <h2 className="text-sm font-bold text-slate-900 mb-4">Revenue Trend</h2>
-          <div className="h-64">
+          <div className="h-64 flex items-center justify-center">
+            {(report?.revenue_series || []).length === 0 ? (
+              <p className="text-xs text-slate-400">No payments recorded yet.</p>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={report?.revenue_series || []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -120,6 +142,7 @@ export default function AnalyticsPage() {
                 <Bar dataKey="revenue" fill="#6366f1" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>
