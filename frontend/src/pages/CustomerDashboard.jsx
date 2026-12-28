@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowRight, CreditCard, Plus, Smartphone, Wrench } from 'lucide-react';
+import { AlertCircle, ArrowRight, CreditCard, ExternalLink, MapPin, Phone, Plus, Smartphone, Wrench } from 'lucide-react';
+import { buildGoogleMapsUrl } from '../components/LocationPicker';
 import StatCard from '../components/StatCard';
 import StatusTimeline from '../components/StatusTimeline';
 import { api } from '../lib/api';
@@ -58,6 +59,36 @@ export default function CustomerDashboard() {
           icon={CreditCard}
           tone="emerald"
         />
+      </div>
+
+      {/* Your Repair Shop Card */}
+      <div className="card p-4 sm:p-5 border-emerald-200/80 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5 text-sm">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Your Service Center</p>
+          <p className="font-bold text-slate-900">{data?.settings?.shop_name || 'ServiceSphere Repair Center'}</p>
+          <p className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {data?.settings?.address && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600" /> {data.settings.address}
+              </span>
+            )}
+            {data?.settings?.phone && (
+              <span className="inline-flex items-center gap-1">
+                <Phone className="h-3.5 w-3.5 text-emerald-600" /> {data.settings.phone}
+              </span>
+            )}
+          </p>
+        </div>
+        {(data?.settings?.address || data?.settings?.latitude != null) && (
+          <a
+            href={buildGoogleMapsUrl(data?.settings?.latitude, data?.settings?.longitude, data?.settings?.address)}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-secondary text-xs py-1.5 shrink-0"
+          >
+            <MapPin className="h-3.5 w-3.5 text-emerald-600" /> Get Directions <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
       </div>
 
       {(data?.pending_approval_tickets || []).length > 0 && (

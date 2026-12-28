@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Cpu, Plus, Search, Upload, Wrench } from 'lucide-react';
+import { Cpu, ExternalLink, MapPin, Plus, Search, Upload, Wrench } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
-import LocationPicker from '../components/LocationPicker';
+import LocationPicker, { buildGoogleMapsUrl } from '../components/LocationPicker';
 import Modal from '../components/Modal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -15,7 +15,7 @@ import {
 } from '../lib/constants';
 
 export default function TicketsPage() {
-  const { user } = useAuth();
+  const { user, settings } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -296,6 +296,28 @@ export default function TicketsPage() {
             </div>
           )}
 
+          {user?.role === 'customer' && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p className="font-bold">Sending request directly to: {settings?.shop_name || 'Your Repair Shop'}</p>
+                <p className="text-emerald-800/90 mt-0.5">
+                  Private submission — only the shop owner and your assigned technician can view it.
+                  {settings?.phone ? ` • ${settings.phone}` : ''}
+                </p>
+              </div>
+              {(settings?.address || settings?.latitude != null) && (
+                <a
+                  href={buildGoogleMapsUrl(settings?.latitude, settings?.longitude, settings?.address)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline shrink-0"
+                >
+                  <MapPin className="h-3.5 w-3.5" /> Shop Map <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+          )}
+
           {user?.role === 'owner' && (
             <div>
               <label className="label-text">Customer</label>
@@ -303,7 +325,7 @@ export default function TicketsPage() {
                 required
                 className="input-field"
                 value={form.customer_id}
-                onChange={(e) => setForm({ ...form, customer_id: e.target.value })}
+                onChange={(e) => setForm({ ...form, customer_id: e.target.value, device_id: '' })}
               >
                 <option value="">Select customer...</option>
                 {customers.map((c) => (
@@ -346,11 +368,13 @@ export default function TicketsPage() {
                 onChange={(e) => setForm({ ...form, device_id: e.target.value })}
               >
                 <option value="">Choose a device...</option>
-                {devices.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.brand} {d.model} ({d.category}) {d.serial_or_imei ? `• ${d.serial_or_imei}` : ''}
-                  </option>
-                ))}
+                {devices
+                  .filter((d) => user?.role !== 'owner' || !form.customer_id || Number(d.customer_id) === Number(form.customer_id))
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.brand} {d.model} ({d.category}) {d.serial_or_imei ? `• ${d.serial_or_imei}` : ''}
+                    </option>
+                  ))}
               </select>
             </div>
           ) : (

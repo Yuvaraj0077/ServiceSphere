@@ -129,8 +129,7 @@ def recompute_ticket_estimate(ticket: RepairTicket):
     parts_total = sum(
         (tp.quantity or 0) * (tp.unit_price or 0.0) for tp in ticket.parts_used.all()
     )
-    if parts_total > 0:
-        ticket.estimated_parts = round(parts_total, 2)
+    ticket.estimated_parts = round(parts_total, 2)
     ticket.estimated_total = round((ticket.estimated_labor or 0.0) + (ticket.estimated_parts or 0.0), 2)
 
 
