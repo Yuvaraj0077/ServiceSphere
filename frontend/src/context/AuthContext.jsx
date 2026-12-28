@@ -70,6 +70,16 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const loginWithOtp = async (email, code, expectedRole) => {
+    const payload = { email, code };
+    if (expectedRole) payload.expected_role = expectedRole;
+    const data = await api.post('/auth/otp/login', payload);
+    setStoredToken(data.token);
+    setUser(data.user);
+    await loadSession();
+    return data.user;
+  };
+
   const logout = () => {
     setStoredToken(null);
     setUser(null);
@@ -85,6 +95,7 @@ export function AuthProvider({ children }) {
     setUnreadCount,
     refreshNotifications,
     login,
+    loginWithOtp,
     register,
     setupOwner,
     logout,

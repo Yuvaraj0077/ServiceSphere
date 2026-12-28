@@ -133,6 +133,8 @@ class RepairTicket(db.Model):
     latitude = db.Column(db.Float, nullable=True)
     longitude = db.Column(db.Float, nullable=True)
     location_source = db.Column(db.String(20), default="")  # auto, manual
+    pickup_otp = db.Column(db.String(10), default="")
+    pickup_verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
     priority = db.Column(db.String(20), default="normal")  # low, normal, high, urgent
     status = db.Column(db.String(60), default="Request Submitted", nullable=False, index=True)
 
@@ -208,6 +210,8 @@ class RepairTicket(db.Model):
             "latitude": self.latitude,
             "longitude": self.longitude,
             "location_source": self.location_source or "",
+            "pickup_otp_required": bool(self.pickup_otp) and self.status == "Ready for Pickup",
+            "pickup_verified_at": iso(self.pickup_verified_at),
             "priority": self.priority,
             "status": self.status,
             "inspection_notes": self.inspection_notes or "",
@@ -516,3 +520,16 @@ class Notification(db.Model):
             "is_read": self.is_read,
             "created_at": iso(self.created_at),
         }
+
+
+class OtpCode(db.Model):
+    __tablename__ = "otp_codes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(160), nullable=False, index=True)
+    purpose = db.Column(db.String(30), nullable=False, index=True)  # login_otp, reset_password
+    code_hash = db.Column(db.String(255), nullable=False)
+    attempts = db.Column(db.Integer, default=0, nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    used_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)

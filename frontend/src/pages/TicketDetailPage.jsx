@@ -6,9 +6,11 @@ import {
   Cpu,
   ExternalLink,
   Image as ImageIcon,
+  KeyRound,
   MapPin,
   Plus,
   Receipt,
+  RefreshCw,
   Trash2,
   Upload,
   XCircle,
@@ -39,6 +41,7 @@ export default function TicketDetailPage() {
 
   const [newStatus, setNewStatus] = useState('');
   const [statusNote, setStatusNote] = useState('');
+  const [pickupOtpInput, setPickupOtpInput] = useState('');
   const [diagForm, setDiagForm] = useState({ inspection_notes: '', diagnosis: '', repair_notes: '' });
   const [estForm, setEstForm] = useState({ estimated_labor: 0, estimated_parts: 0, estimate_notes: '' });
   const [partPick, setPartPick] = useState({ part_id: '', quantity: 1 });
@@ -106,10 +109,25 @@ export default function TicketDetailPage() {
 
   const handleStatusUpdate = async () => {
     try {
-      const res = await api.put(`/tickets/${id}/status`, { status: newStatus, note: statusNote });
+      const payload = { status: newStatus, note: statusNote };
+      if (newStatus === 'Delivered' && ticket.pickup_otp_required) {
+        payload.pickup_otp = pickupOtpInput.trim();
+      }
+      const res = await api.put(`/tickets/${id}/status`, payload);
       setTicket(res.ticket);
       setStatusNote('');
+      setPickupOtpInput('');
       flash(`Status updated to "${newStatus}".`);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleRegenerateOtp = async () => {
+    try {
+      const res = await api.post(`/tickets/${id}/regenerate-pickup-otp`);
+      setTicket(res.ticket);
+      flash(res.message || 'New Pickup OTP issued.');
     } catch (err) {
       setError(err.message);
     }
@@ -289,6 +307,36 @@ export default function TicketDetailPage() {
         </h2>
         <StatusTimeline currentStatus={ticket.status} />
       </div>
+
+      {/* Customer Pickup Verification OTP Banner */}
+      {isCustomer && ticket.pickup_otp && ticket.status === 'Ready for Pickup' && (
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-emerald-600 p-2.5 text-white shrink-0">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-emerald-950">Your Device Is Ready — Pickup Verification OTP</h3>
+              <p className="text-xs text-emerald-900 mt-0.5">
+                Share this 6-digit code at the repair desk when collecting your device to verify handover.
+              </p>
+            </div>
+          </div>
+          <div className="rounded-xl bg-white border border-emerald-300 px-5 py-2.5 text-center shrink-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Pickup OTP</p>
+            <p className="text-2xl font-extrabold tracking-[0.28em] text-emerald-900 font-mono">
+              {ticket.pickup_otp}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {ticket.pickup_verified_at && (
+        <div className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          Device pickup verified via OTP on {formatDateTime(ticket.pickup_verified_at)}.
+        </div>
+      )}
 
       {/* Customer estimate approval banner */}
       {(isCustomer || isOwner) && ticket.estimate_status === 'shared' && (
@@ -626,6 +674,26 @@ export default function TicketDetailPage() {
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
+              {newStatus === 'Delivered' && ticket.pickup_otp_required && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
+                  <label className="label-text mb-0 flex items-center gap-1.5 text-amber-900">
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Customer 6-Digit Pickup OTP
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="input-field font-mono text-center tracking-[0.3em] font-bold"
+                    placeholder="000000"
+                    value={pickupOtpInput}
+                    onChange={(e) => setPickupOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  />
+                  <p className="text-[11px] text-amber-800">
+                    Ask the customer for the OTP shown in their portal (or emailed to them).
+                  </p>
+                </div>
+              )}
               <input
                 className="input-field"
                 placeholder="Optional note for customer timeline..."
@@ -635,6 +703,16 @@ export default function TicketDetailPage() {
               <button type="button" onClick={handleStatusUpdate} className="btn-primary w-full">
                 Update Status
               </button>
+              {isOwner && ticket.status === 'Ready for Pickup' && ticket.pickup_otp_required && (
+                <button
+                  type="button"
+                  onClick={handleRegenerateOtp}
+                  className="btn-secondary w-full text-xs"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Issue New Pickup OTP
+                </button>
+              )}
             </div>
           )}
 

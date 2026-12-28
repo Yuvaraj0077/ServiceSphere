@@ -1,17 +1,27 @@
 {
-  "name": "ServiceSphere — Repair Management",
+  "id": "/",
+  "name": "ServiceSphere — AI Repair Service Management",
   "short_name": "ServiceSphere",
   "description": "AI-Powered Mobile & Computer Repair Service Management Platform",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#0f172a",
   "theme_color": "#2563eb",
+  "categories": ["business", "productivity", "utilities"],
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }

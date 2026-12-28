@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import InstallAppButton from './InstallAppButton';
 
 export default function Layout() {
   const { user, settings, unreadCount, logout } = useAuth();
@@ -173,6 +174,7 @@ export default function Layout() {
               <p className="text-xs text-slate-300/80 truncate">{roleMeta.label}</p>
             </div>
           </div>
+          <InstallAppButton variant="dark" className="w-full mb-2" />
           <button
             type="button"
             onClick={handleLogout}

@@ -92,6 +92,8 @@ def _ensure_location_columns(database):
             ("latitude", "DOUBLE PRECISION", "REAL"),
             ("longitude", "DOUBLE PRECISION", "REAL"),
             ("location_source", "VARCHAR(20) DEFAULT ''", "TEXT DEFAULT ''"),
+            ("pickup_otp", "VARCHAR(10) DEFAULT ''", "TEXT DEFAULT ''"),
+            ("pickup_verified_at", "TIMESTAMPTZ", "DATETIME"),
         ],
     }
 

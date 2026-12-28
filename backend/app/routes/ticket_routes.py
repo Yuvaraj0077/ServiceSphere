@@ -1,8 +1,11 @@
+import hmac
 import json
+import secrets
 from datetime import datetime, timezone
 from flask import Blueprint, current_app, g, jsonify, request
 from app.ai_engine import analyze_device_image, classify_issue
 from app.auth import roles_required, token_required
+from app.emailer import is_email_configured, send_otp_email
 from app.extensions import db
 from app.models import Device, Part, PartTransaction, RepairTicket, TicketAttachment, TicketPart, User
 from app.utils import (
@@ -221,13 +224,42 @@ def create_ticket():
     return jsonify({"ticket": ticket.to_dict(include_details=True)}), 201
 
 
+def _serialize_ticket_for_user(ticket, user, include_details=False):
+    payload = ticket.to_dict(include_details=include_details)
+    # Only the owning customer may see their active Pickup OTP
+    if user.role == "customer" and user.id == ticket.customer_id and ticket.pickup_otp and ticket.status == "Ready for Pickup":
+        payload["pickup_otp"] = ticket.pickup_otp
+    return payload
+
+
 @ticket_bp.route("/<int:ticket_id>", methods=["GET"])
 @token_required
 def get_ticket(ticket_id):
     ticket = RepairTicket.query.get_or_404(ticket_id)
     if not _can_access_ticket(g.current_user, ticket):
         return jsonify({"error": "Forbidden"}), 403
-    return jsonify({"ticket": ticket.to_dict(include_details=True), "statuses": REPAIR_STATUSES})
+    return jsonify({"ticket": _serialize_ticket_for_user(ticket, g.current_user, include_details=True), "statuses": REPAIR_STATUSES})
+
+
+@ticket_bp.route("/<int:ticket_id>/regenerate-pickup-otp", methods=["POST"])
+@roles_required("owner")
+def regenerate_pickup_otp(ticket_id):
+    ticket = RepairTicket.query.get_or_404(ticket_id)
+    if ticket.status != "Ready for Pickup":
+        return jsonify({"error": "Pickup OTP can only be issued when a ticket is Ready for Pickup."}), 400
+    ticket.pickup_otp = f"{secrets.randbelow(1000000):06d}"
+    settings = get_shop_settings()
+    create_notification(
+        ticket.customer_id,
+        "New Pickup OTP Issued",
+        f"A new 6-digit Pickup OTP is ready in your portal for {ticket.ticket_number}.",
+        kind="ready",
+        ticket_id=ticket.id,
+    )
+    if is_email_configured() and ticket.customer and ticket.customer.email:
+        send_otp_email(ticket.customer.email, ticket.pickup_otp, "pickup", shop_name=settings.shop_name, ticket_number=ticket.ticket_number)
+    db.session.commit()
+    return jsonify({"ticket": _serialize_ticket_for_user(ticket, g.current_user, include_details=True), "message": "New Pickup OTP generated and sent to customer."})
 
 
 @ticket_bp.route("/<int:ticket_id>/location", methods=["PUT"])
@@ -314,13 +346,31 @@ def update_status(ticket_id):
     if new_status not in REPAIR_STATUSES:
         return jsonify({"error": f"Invalid status. Must be one of: {', '.join(REPAIR_STATUSES)}"}), 400
 
+    # Verify Pickup OTP when completing delivery
+    if new_status == "Delivered" and ticket.pickup_otp:
+        provided_otp = (data.get("pickup_otp") or "").strip()
+        if not provided_otp:
+            return jsonify({"error": "Enter the customer's 6-digit Pickup OTP to confirm delivery."}), 400
+        if not hmac.compare_digest(ticket.pickup_otp, provided_otp):
+            return jsonify({"error": "Incorrect Pickup OTP. Please ask the customer to check their portal."}), 400
+        ticket.pickup_verified_at = datetime.now(timezone.utc)
+        ticket.pickup_otp = ""
+        note = note or "Delivered (Pickup OTP verified)."
+
+    # Generate Pickup OTP automatically when device is Ready for Pickup
+    if new_status == "Ready for Pickup" and not ticket.pickup_otp:
+        ticket.pickup_otp = f"{secrets.randbelow(1000000):06d}"
+        settings = get_shop_settings()
+        if is_email_configured() and ticket.customer and ticket.customer.email:
+            send_otp_email(ticket.customer.email, ticket.pickup_otp, "pickup", shop_name=settings.shop_name, ticket_number=ticket.ticket_number)
+
     record_status_change(ticket, new_status, changed_by_id=g.current_user.id, note=note)
 
     notif_map = {
         "Diagnosis Completed": ("Diagnosis Completed", f"Diagnosis is complete for {ticket.ticket_number}.", "diagnosis"),
         "Estimate Awaiting Approval": ("Estimate Ready", f"Please review the repair estimate for {ticket.ticket_number}.", "estimate"),
         "Quality Check": ("Repair Completed — QA Check", f"Repair work finished on {ticket.ticket_number}; now undergoing quality check.", "completed"),
-        "Ready for Pickup": ("Device Ready for Pickup", f"Great news! Your device ({ticket.ticket_number}) is ready for pickup.", "ready"),
+        "Ready for Pickup": ("Device Ready for Pickup", f"Great news! Your device ({ticket.ticket_number}) is ready. Open your ticket to view your 6-digit Pickup OTP.", "ready"),
         "Delivered": ("Device Delivered", f"Repair ticket {ticket.ticket_number} has been closed and delivered.", "completed"),
     }
     if new_status in notif_map:
@@ -344,7 +394,7 @@ def update_status(ticket_id):
         )
 
     db.session.commit()
-    return jsonify({"ticket": ticket.to_dict(include_details=True)})
+    return jsonify({"ticket": _serialize_ticket_for_user(ticket, g.current_user, include_details=True)})
 
 
 @ticket_bp.route("/<int:ticket_id>/diagnosis", methods=["PUT"])

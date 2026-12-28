@@ -1,16 +1,59 @@
+from datetime import datetime, timedelta, timezone
+import secrets
 from flask import Blueprint, g, jsonify, request
 from app.auth import create_access_token, hash_password, roles_required, token_required, verify_password
+from app.emailer import is_email_configured, send_otp_email
 from app.extensions import db
-from app.models import RepairTicket, User
+from app.models import OtpCode, RepairTicket, User
 from app.utils import get_shop_settings
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
+
+ROLE_NAMES = {
+    "owner": "Shop Owner",
+    "technician": "Technician",
+    "customer": "Customer",
+}
+
+
+def _parse_coord(value):
+    if value in (None, ""):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _find_latest_valid_otp(email: str, purpose: str):
+    now = datetime.now(timezone.utc)
+    record = (
+        OtpCode.query.filter_by(email=email, purpose=purpose)
+        .filter(OtpCode.used_at.is_(None))
+        .order_by(OtpCode.created_at.desc())
+        .first()
+    )
+    if not record:
+        return None, "No active OTP found. Please request a new code."
+    expires_at = record.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < now:
+        return None, "This OTP has expired. Please request a new code."
+    if record.attempts >= 5:
+        return None, "Too many incorrect attempts. Please request a new OTP."
+    return record, None
 
 
 @auth_bp.route("/auth/setup-status", methods=["GET"])
 def setup_status():
     has_owner = User.query.filter_by(role="owner").first() is not None
     return jsonify({"needs_setup": not has_owner})
+
+
+@auth_bp.route("/auth/otp-config", methods=["GET"])
+def otp_config():
+    return jsonify({"email_otp_enabled": is_email_configured()})
 
 
 @auth_bp.route("/auth/setup", methods=["POST"])
@@ -33,18 +76,8 @@ def initial_owner_setup():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email already exists."}), 409
 
-    latitude = None
-    longitude = None
-    if data.get("latitude") not in (None, ""):
-        try:
-            latitude = float(data["latitude"])
-        except (TypeError, ValueError):
-            latitude = None
-    if data.get("longitude") not in (None, ""):
-        try:
-            longitude = float(data["longitude"])
-        except (TypeError, ValueError):
-            longitude = None
+    latitude = _parse_coord(data.get("latitude"))
+    longitude = _parse_coord(data.get("longitude"))
 
     owner = User(
         full_name=full_name,
@@ -95,27 +128,13 @@ def register():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email already exists."}), 409
 
-    # Public registration always creates a customer account for safety
-    latitude = None
-    longitude = None
-    if data.get("latitude") not in (None, ""):
-        try:
-            latitude = float(data["latitude"])
-        except (TypeError, ValueError):
-            latitude = None
-    if data.get("longitude") not in (None, ""):
-        try:
-            longitude = float(data["longitude"])
-        except (TypeError, ValueError):
-            longitude = None
-
     user = User(
         full_name=full_name,
         email=email,
         phone=phone,
         address=address,
-        latitude=latitude,
-        longitude=longitude,
+        latitude=_parse_coord(data.get("latitude")),
+        longitude=_parse_coord(data.get("longitude")),
         password_hash=hash_password(password),
         role="customer",
         is_active=True,
@@ -143,16 +162,12 @@ def login():
     if not user.is_active:
         return jsonify({"error": "Your account has been deactivated. Contact the shop owner."}), 403
 
-    if expected_role in {"owner", "technician", "customer"} and user.role != expected_role:
-        role_names = {
-            "owner": "Shop Owner",
-            "technician": "Technician",
-            "customer": "Customer",
-        }
+    if expected_role in ROLE_NAMES and user.role != expected_role:
+        actual = ROLE_NAMES.get(user.role, user.role)
         return (
             jsonify(
                 {
-                    "error": f"This account is registered as a {role_names.get(user.role, user.role)}. Please switch to the {role_names.get(user.role, user.role)} portal to sign in."
+                    "error": f"This account is registered as a {actual}. Please switch to the {actual} portal to sign in."
                 }
             ),
             403,
@@ -160,6 +175,149 @@ def login():
 
     token = create_access_token(user)
     return jsonify({"token": token, "user": user.to_dict()})
+
+
+@auth_bp.route("/auth/otp/send", methods=["POST"])
+def send_otp():
+    if not is_email_configured():
+        return (
+            jsonify(
+                {
+                    "error": "Email OTP is not configured yet. Add SMTP_HOST, SMTP_USER, and SMTP_PASSWORD on Render to enable email OTP."
+                }
+            ),
+            503,
+        )
+
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    purpose = (data.get("purpose") or "login_otp").strip().lower()
+    expected_role = (data.get("expected_role") or "").strip().lower()
+
+    if purpose not in {"login_otp", "reset_password"}:
+        return jsonify({"error": "Invalid OTP purpose."}), 400
+    if not email:
+        return jsonify({"error": "Email address is required."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    if not user or not user.is_active:
+        return jsonify({"error": "No active account found with that email address."}), 404
+
+    if expected_role in ROLE_NAMES and user.role != expected_role:
+        actual = ROLE_NAMES.get(user.role, user.role)
+        return (
+            jsonify(
+                {
+                    "error": f"This account is registered as a {actual}. Please switch to the {actual} portal."
+                }
+            ),
+            403,
+        )
+
+    now = datetime.now(timezone.utc)
+    recent = (
+        OtpCode.query.filter_by(email=email, purpose=purpose)
+        .order_by(OtpCode.created_at.desc())
+        .first()
+    )
+    if recent:
+        created_at = recent.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        wait_left = int(60 - (now - created_at).total_seconds())
+        if wait_left > 0:
+            return jsonify({"error": f"Please wait {wait_left}s before requesting another OTP."}), 429
+
+    code = f"{secrets.randbelow(1000000):06d}"
+    otp = OtpCode(
+        email=email,
+        purpose=purpose,
+        code_hash=hash_password(code),
+        attempts=0,
+        expires_at=now + timedelta(minutes=10),
+    )
+    db.session.add(otp)
+    db.session.flush()
+
+    settings = get_shop_settings()
+    ok, msg = send_otp_email(email, code, purpose, shop_name=settings.shop_name)
+    if not ok:
+        db.session.rollback()
+        return jsonify({"error": f"Could not send OTP email: {msg}"}), 502
+
+    db.session.commit()
+    return jsonify({"message": "A 6-digit OTP has been sent to your email. It expires in 10 minutes."})
+
+
+@auth_bp.route("/auth/otp/login", methods=["POST"])
+def otp_login():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    code = (data.get("code") or "").strip()
+    expected_role = (data.get("expected_role") or "").strip().lower()
+
+    if not email or len(code) != 6 or not code.isdigit():
+        return jsonify({"error": "Enter your email and the 6-digit OTP code."}), 400
+
+    record, err = _find_latest_valid_otp(email, "login_otp")
+    if err:
+        return jsonify({"error": err}), 400
+
+    if not verify_password(record.code_hash, code):
+        record.attempts += 1
+        db.session.commit()
+        return jsonify({"error": f"Incorrect OTP. {max(0, 5 - record.attempts)} attempt(s) remaining."}), 401
+
+    user = User.query.filter_by(email=email).first()
+    if not user or not user.is_active:
+        return jsonify({"error": "User account not found or inactive."}), 403
+
+    if expected_role in ROLE_NAMES and user.role != expected_role:
+        actual = ROLE_NAMES.get(user.role, user.role)
+        return (
+            jsonify(
+                {
+                    "error": f"This account is registered as a {actual}. Please switch to the {actual} portal."
+                }
+            ),
+            403,
+        )
+
+    record.used_at = datetime.now(timezone.utc)
+    db.session.commit()
+    token = create_access_token(user)
+    return jsonify({"token": token, "user": user.to_dict()})
+
+
+@auth_bp.route("/auth/otp/reset-password", methods=["POST"])
+def otp_reset_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    code = (data.get("code") or "").strip()
+    new_password = data.get("new_password") or ""
+
+    if not email or len(code) != 6 or not code.isdigit():
+        return jsonify({"error": "Enter your email and the 6-digit OTP code."}), 400
+    if len(new_password) < 8:
+        return jsonify({"error": "New password must be at least 8 characters."}), 400
+
+    record, err = _find_latest_valid_otp(email, "reset_password")
+    if err:
+        return jsonify({"error": err}), 400
+
+    if not verify_password(record.code_hash, code):
+        record.attempts += 1
+        db.session.commit()
+        return jsonify({"error": f"Incorrect OTP. {max(0, 5 - record.attempts)} attempt(s) remaining."}), 401
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return jsonify({"error": "Account not found."}), 404
+
+    user.password_hash = hash_password(new_password)
+    record.used_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify({"message": "Password reset successfully. You can now sign in with your new password."})
 
 
 @auth_bp.route("/auth/me", methods=["GET"])
@@ -217,7 +375,7 @@ def create_user():
     role = (data.get("role") or "technician").strip().lower()
     password = data.get("password") or ""
 
-    if role not in {"owner", "technician", "customer"}:
+    if role not in ROLE_NAMES:
         return jsonify({"error": "Invalid role."}), 400
     if not full_name or not email or not password:
         return jsonify({"error": "Full name, email, and password are required."}), 400
@@ -254,7 +412,7 @@ def update_user(user_id):
         user.specialty = (data["specialty"] or "").strip()
     if "address" in data:
         user.address = (data["address"] or "").strip()
-    if "role" in data and data["role"] in {"owner", "technician", "customer"}:
+    if "role" in data and data["role"] in ROLE_NAMES:
         user.role = data["role"]
     if "is_active" in data:
         if user.id == g.current_user.id and not data["is_active"]:
