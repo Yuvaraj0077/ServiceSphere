@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
   Building2,
   Cpu,
   LocateFixed,
@@ -14,33 +13,39 @@ import { reverseGeocode } from '../components/LocationPicker';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 
-const ROLE_PORTALS = [
+const PORTALS = [
   {
-    key: 'owner',
-    label: 'Shop Owner',
-    desc: 'Operations, analytics & billing',
-    icon: ShieldCheck,
-    email: 'owner@servicesphere.local',
-    secret: 'Password123!',
-    accent: 'text-blue-600 bg-blue-50 border-blue-200',
+    key: 'customer',
+    label: 'Customer',
+    portalTitle: 'Customer Portal',
+    desc: 'Submit repairs, approve estimates & track status',
+    icon: User,
+    activeCard: 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20',
+    iconBox: 'bg-emerald-600 text-white',
+    button: 'bg-emerald-600 hover:bg-emerald-700',
+    badge: 'bg-emerald-100 text-emerald-800',
   },
   {
     key: 'technician',
     label: 'Technician',
-    desc: 'Jobs, diagnosis & spare parts',
+    portalTitle: 'Tech Workbench',
+    desc: 'Inspect jobs, log parts & update progress',
     icon: Wrench,
-    email: 'alex.tech@servicesphere.local',
-    secret: 'Password123!',
-    accent: 'text-violet-600 bg-violet-50 border-violet-200',
+    activeCard: 'border-violet-500 bg-violet-50/70 ring-2 ring-violet-500/20',
+    iconBox: 'bg-violet-600 text-white',
+    button: 'bg-violet-600 hover:bg-violet-700',
+    badge: 'bg-violet-100 text-violet-800',
   },
   {
-    key: 'customer',
-    label: 'Customer',
-    desc: 'Requests, approvals & tracking',
-    icon: User,
-    email: 'maya.customer@servicesphere.local',
-    secret: 'Password123!',
-    accent: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+    key: 'owner',
+    label: 'Shop Owner',
+    portalTitle: 'Owner Portal',
+    desc: 'Manage team, inventory, billing & analytics',
+    icon: ShieldCheck,
+    activeCard: 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-600/20',
+    iconBox: 'bg-blue-600 text-white',
+    button: 'bg-blue-600 hover:bg-blue-700',
+    badge: 'bg-blue-100 text-blue-800',
   },
 ];
 
@@ -50,8 +55,8 @@ export default function AuthPage() {
 
   const [checkingSetup, setCheckingSetup] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
-  const [mode, setMode] = useState('login');
-  const [selectedRole, setSelectedRole] = useState('owner');
+  const [selectedPortal, setSelectedPortal] = useState('customer');
+  const [mode, setMode] = useState('login'); // login | register | setup
   const [form, setForm] = useState({
     full_name: '',
     shop_name: '',
@@ -65,7 +70,6 @@ export default function AuthPage() {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [enteringRole, setEnteringRole] = useState('');
 
   useEffect(() => {
     api
@@ -73,12 +77,26 @@ export default function AuthPage() {
       .then((res) => {
         if (res.needs_setup) {
           setNeedsSetup(true);
+          setSelectedPortal('owner');
           setMode('setup');
         }
       })
       .catch(() => {})
       .finally(() => setCheckingSetup(false));
   }, []);
+
+  const currentPortal = PORTALS.find((p) => p.key === selectedPortal) || PORTALS[0];
+
+  const handleSelectPortal = (portalKey) => {
+    setSelectedPortal(portalKey);
+    setError('');
+    setForm((prev) => ({ ...prev, email: '', password: '' }));
+    if (portalKey === 'owner' && needsSetup) {
+      setMode('setup');
+    } else {
+      setMode('login');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -96,9 +114,7 @@ export default function AuthPage() {
           latitude: form.latitude,
           longitude: form.longitude,
         });
-      } else if (mode === 'login') {
-        await login(form.email, form.password);
-      } else {
+      } else if (mode === 'register') {
         await register({
           full_name: form.full_name,
           email: form.email,
@@ -108,29 +124,14 @@ export default function AuthPage() {
           latitude: form.latitude,
           longitude: form.longitude,
         });
+      } else {
+        await login(form.email, form.password, selectedPortal);
       }
       navigate('/dashboard');
     } catch (err) {
       setError(err.message || 'Authentication failed');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handlePortalEnter = async (portal) => {
-    setSelectedRole(portal.key);
-    setEnteringRole(portal.key);
-    setError('');
-    try {
-      await login(portal.email, portal.secret);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(
-        err.message ||
-          `Could not open ${portal.label} workspace. Please sign in with your email and password.`
-      );
-    } finally {
-      setEnteringRole('');
     }
   };
 
@@ -156,15 +157,10 @@ export default function AuthPage() {
       },
       () => {
         setLocating(false);
-        setError('Could not detect location. Please type your address manually.');
+        setError('Could not detect location. Please enter your address manually.');
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  };
-
-  const resetForMode = (nextMode) => {
-    setMode(nextMode);
-    setError('');
   };
 
   return (
@@ -172,7 +168,7 @@ export default function AuthPage() {
       {/* Left Brand Panel */}
       <div className="hidden lg:flex flex-col justify-between bg-slate-900 text-white p-12 relative overflow-hidden">
         <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
-        <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl" />
+        <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-emerald-500/15 blur-3xl" />
 
         <div className="relative flex items-center gap-3">
           <img src="/icon.svg" alt="ServiceSphere" className="h-10 w-10 rounded-xl" />
@@ -184,18 +180,18 @@ export default function AuthPage() {
 
         <div className="relative space-y-6 max-w-lg">
           <h1 className="text-4xl font-extrabold tracking-tight leading-tight">
-            Intelligent service management for mobile &amp; computer repair centers.
+            Dedicated portals for customers, technicians &amp; shop owners.
           </h1>
           <p className="text-slate-300 leading-relaxed">
-            Connect customers, shop owners, and technicians in one unified platform — from repair
-            intake and location tracking to AI-assisted diagnostics, spare-parts inventory, and billing.
+            Choose your portal to sign in securely — from repair requests and GPS location
+            pinning to AI-assisted diagnostics, spare-parts inventory, and billing.
           </p>
           <div className="grid grid-cols-2 gap-4 pt-2">
             {[
-              { icon: Smartphone, title: '10-Stage Tracking', text: 'Live status timeline from intake to delivery' },
-              { icon: Cpu, title: 'AI Assistance', text: 'Issue classification & visual damage screening' },
-              { icon: Wrench, title: 'Tech Workbench', text: 'Diagnosis notes, spare parts & evidence logs' },
-              { icon: ShieldCheck, title: 'Role-Based Access', text: 'Dedicated portals for Owner, Tech & Customer' },
+              { icon: Smartphone, title: '10-Stage Tracking', text: 'Live progress from submission to delivery' },
+              { icon: Cpu, title: 'AI Assistance', text: 'Issue classification & damage screening' },
+              { icon: Wrench, title: 'Tech Workbench', text: 'Diagnosis notes, spare parts & evidence' },
+              { icon: ShieldCheck, title: 'Verified Roles', text: 'Strict role-based access per portal' },
             ].map(({ icon: Icon, title, text }) => (
               <div key={title} className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
                 <Icon className="h-5 w-5 text-sky-400 mb-2" />
@@ -207,157 +203,112 @@ export default function AuthPage() {
         </div>
 
         <p className="relative text-xs text-slate-500">
-          ServiceSphere Platform &bull; Secure role-based repair operations
+          ServiceSphere Platform &bull; Secure Role-Based Access
         </p>
       </div>
 
-      {/* Right Auth Form */}
+      {/* Right Auth Column */}
       <div className="flex flex-col justify-center items-center p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-5">
-          <div className="lg:hidden flex items-center gap-2.5 justify-center">
+        <div className="w-full max-w-md space-y-4">
+          <div className="lg:hidden flex items-center gap-2.5 justify-center mb-1">
             <img src="/icon.svg" alt="ServiceSphere" className="h-9 w-9 rounded-xl" />
             <span className="text-xl font-bold text-slate-900">ServiceSphere</span>
           </div>
 
-          <div className="card p-6 sm:p-8">
-            {checkingSetup ? (
-              <div className="py-12 text-center text-sm text-slate-500">Loading ServiceSphere...</div>
-            ) : needsSetup && mode === 'setup' ? (
-              <>
-                <div className="flex items-center gap-2.5 mb-2">
-                  <div className="rounded-lg bg-blue-50 p-2 text-blue-600">
-                    <Building2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-900">Initialize Your Shop</h2>
-                    <p className="text-xs text-slate-500">Create the primary Shop Owner administrator account.</p>
-                  </div>
-                </div>
-                <p className="text-xs text-slate-500 mb-5">
-                  This one-time setup locks automatically after the administrator account is created.
-                </p>
-
-                {error && (
-                  <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
-                    {error}
-                  </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="space-y-3.5">
-                  <div>
-                    <label className="label-text">Shop / Business Name</label>
-                    <input
-                      type="text"
-                      required
-                      className="input-field"
-                      placeholder="Your Repair Center Name"
-                      value={form.shop_name}
-                      onChange={(e) => setForm({ ...form, shop_name: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="label-text">Owner Full Name</label>
-                    <input
-                      type="text"
-                      required
-                      className="input-field"
-                      placeholder="Full name"
-                      value={form.full_name}
-                      onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="label-text">Email Address</label>
-                      <input
-                        type="email"
-                        required
-                        className="input-field"
-                        placeholder="owner@yourshop.com"
-                        value={form.email}
-                        onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      />
+          {/* Step 1: Choose Portal */}
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500 text-center">
+              Choose Your Portal
+            </p>
+            <div className="grid grid-cols-3 gap-2.5">
+              {PORTALS.map((portal) => {
+                const Icon = portal.icon;
+                const active = selectedPortal === portal.key;
+                return (
+                  <button
+                    key={portal.key}
+                    type="button"
+                    onClick={() => handleSelectPortal(portal.key)}
+                    className={`rounded-xl border p-3 text-center transition ${
+                      active
+                        ? portal.activeCard
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div
+                      className={`mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg ${
+                        active ? portal.iconBox : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
                     </div>
-                    <div>
-                      <label className="label-text">Phone</label>
-                      <input
-                        type="text"
-                        className="input-field"
-                        placeholder="Business phone"
-                        value={form.phone}
-                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="label-text mb-0">Shop Address / Location</label>
-                      <button
-                        type="button"
-                        onClick={detectLocation}
-                        disabled={locating}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline"
-                      >
-                        <LocateFixed className={`h-3 w-3 ${locating ? 'animate-spin' : ''}`} />
-                        {locating ? 'Detecting...' : 'Auto-Detect'}
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      className="input-field"
-                      placeholder="Street, area, city"
-                      value={form.address}
-                      onChange={(e) => setForm({ ...form, address: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="label-text">Administrator Password (min 8 chars)</label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      className="input-field"
-                      placeholder="Create a strong password"
-                      value={form.password}
-                      onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    />
-                  </div>
-                  <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
-                    {submitting ? 'Creating Account...' : 'Complete Setup & Launch'}
+                    <p className="text-xs font-bold text-slate-900">{portal.label}</p>
                   </button>
-                </form>
-              </>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Step 2: Role-specific Sign In / Sign Up Card */}
+          <div className="card p-6 sm:p-7">
+            {checkingSetup ? (
+              <div className="py-12 text-center text-sm text-slate-500">Loading portal...</div>
             ) : (
               <>
-                <div className="flex rounded-lg bg-slate-100 p-1 mb-6">
-                  <button
-                    type="button"
-                    onClick={() => resetForMode('login')}
-                    className={`flex-1 rounded-md py-2 text-sm font-semibold transition ${
-                      mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                    }`}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => resetForMode('register')}
-                    className={`flex-1 rounded-md py-2 text-sm font-semibold transition ${
-                      mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                    }`}
-                  >
-                    Create Account
-                  </button>
+                <div className="flex items-start justify-between gap-2 mb-4">
+                  <div>
+                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${currentPortal.badge}`}>
+                      {currentPortal.portalTitle}
+                    </span>
+                    <h2 className="text-xl font-bold text-slate-900 mt-1.5">
+                      {mode === 'setup'
+                        ? 'Create Shop Owner Account'
+                        : mode === 'register'
+                        ? 'Customer Sign Up'
+                        : `${currentPortal.label} Sign In`}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">{currentPortal.desc}</p>
+                  </div>
+                  {mode === 'setup' && (
+                    <Building2 className="h-6 w-6 text-blue-600 shrink-0 mt-1" />
+                  )}
                 </div>
 
-                <h2 className="text-xl font-bold text-slate-900">
-                  {mode === 'login' ? 'Sign in to ServiceSphere' : 'Customer Registration'}
-                </h2>
-                <p className="text-sm text-slate-500 mt-1 mb-5">
-                  {mode === 'login'
-                    ? 'Enter your credentials below or open a role portal.'
-                    : 'Register to submit repair requests and track your devices.'}
-                </p>
+                {/* Only Customer portal exposes self-registration Sign Up tab */}
+                {selectedPortal === 'customer' && (
+                  <div className="flex rounded-lg bg-slate-100 p-1 mb-5">
+                    <button
+                      type="button"
+                      onClick={() => { setMode('login'); setError(''); }}
+                      className={`flex-1 rounded-md py-2 text-xs font-semibold transition ${
+                        mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                      }`}
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setMode('register'); setError(''); }}
+                      className={`flex-1 rounded-md py-2 text-xs font-semibold transition ${
+                        mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                      }`}
+                    >
+                      Sign Up
+                    </button>
+                  </div>
+                )}
+
+                {selectedPortal === 'technician' && (
+                  <div className="mb-4 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-900">
+                    Technician accounts are created by your <strong>Shop Owner</strong> inside <em>Team &amp; Customers</em>.
+                  </div>
+                )}
+
+                {selectedPortal === 'owner' && needsSetup && mode === 'setup' && (
+                  <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                    No Shop Owner exists yet. Complete this one-time setup to register your shop and unlock the platform.
+                  </div>
+                )}
 
                 {error && (
                   <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
@@ -365,8 +316,22 @@ export default function AuthPage() {
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
-                  {mode === 'register' && (
+                <form onSubmit={handleSubmit} autoComplete="off" className="space-y-3.5">
+                  {mode === 'setup' && (
+                    <div>
+                      <label className="label-text">Shop / Business Name</label>
+                      <input
+                        type="text"
+                        required
+                        className="input-field"
+                        placeholder="Your Repair Center Name"
+                        value={form.shop_name}
+                        onChange={(e) => setForm({ ...form, shop_name: e.target.value })}
+                      />
+                    </div>
+                  )}
+
+                  {(mode === 'register' || mode === 'setup') && (
                     <>
                       <div>
                         <label className="label-text">Full Name</label>
@@ -429,11 +394,13 @@ export default function AuthPage() {
                   </div>
 
                   <div>
-                    <label className="label-text">Password</label>
+                    <label className="label-text">
+                      Password {mode === 'setup' ? '(min 8 characters)' : ''}
+                    </label>
                     <input
                       type="password"
                       required
-                      minLength={6}
+                      minLength={mode === 'setup' ? 8 : 6}
                       autoComplete="new-password"
                       className="input-field"
                       placeholder="Enter your password"
@@ -442,55 +409,20 @@ export default function AuthPage() {
                     />
                   </div>
 
-                  <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className={`w-full inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50 transition ${currentPortal.button}`}
+                  >
                     {submitting
                       ? 'Please wait...'
-                      : mode === 'login'
-                      ? 'Sign In'
-                      : 'Create Customer Account'}
+                      : mode === 'setup'
+                      ? 'Initialize Shop & Continue'
+                      : mode === 'register'
+                      ? 'Create Customer Account'
+                      : `Sign In as ${currentPortal.label}`}
                   </button>
                 </form>
-
-                {mode === 'login' && (
-                  <div className="mt-6 pt-5 border-t border-slate-200">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-3">
-                      Explore Role Portals (Instant Access)
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {ROLE_PORTALS.map((portal) => {
-                        const Icon = portal.icon;
-                        const active = selectedRole === portal.key;
-                        const busy = enteringRole === portal.key;
-                        return (
-                          <button
-                            key={portal.key}
-                            type="button"
-                            disabled={Boolean(enteringRole)}
-                            onClick={() => handlePortalEnter(portal)}
-                            className={`rounded-xl border p-3 text-left transition hover:shadow-sm disabled:opacity-60 ${
-                              active
-                                ? 'border-blue-300 bg-blue-50/40'
-                                : 'border-slate-200 bg-white hover:border-slate-300'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between mb-1.5">
-                              <span className={`inline-flex rounded-lg border p-1.5 ${portal.accent}`}>
-                                <Icon className="h-3.5 w-3.5" />
-                              </span>
-                              <ArrowRight className="h-3 w-3 text-slate-400" />
-                            </div>
-                            <p className="text-xs font-bold text-slate-900">
-                              {busy ? 'Opening...' : portal.label}
-                            </p>
-                            <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
-                              {portal.desc}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </>
             )}
           </div>

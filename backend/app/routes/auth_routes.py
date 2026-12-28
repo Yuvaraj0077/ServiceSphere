@@ -132,6 +132,7 @@ def login():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+    expected_role = (data.get("expected_role") or "").strip().lower()
 
     if not email or not password:
         return jsonify({"error": "Email and password are required."}), 400
@@ -141,6 +142,21 @@ def login():
         return jsonify({"error": "Invalid email or password."}), 401
     if not user.is_active:
         return jsonify({"error": "Your account has been deactivated. Contact the shop owner."}), 403
+
+    if expected_role in {"owner", "technician", "customer"} and user.role != expected_role:
+        role_names = {
+            "owner": "Shop Owner",
+            "technician": "Technician",
+            "customer": "Customer",
+        }
+        return (
+            jsonify(
+                {
+                    "error": f"This account is registered as a {role_names.get(user.role, user.role)}. Please switch to the {role_names.get(user.role, user.role)} portal to sign in."
+                }
+            ),
+            403,
+        )
 
     token = create_access_token(user)
     return jsonify({"token": token, "user": user.to_dict()})

@@ -43,8 +43,10 @@ export function AuthProvider({ children }) {
     loadSession();
   }, [loadSession]);
 
-  const login = async (email, password) => {
-    const data = await api.post('/auth/login', { email, password });
+  const login = async (email, password, expectedRole) => {
+    const payload = { email, password };
+    if (expectedRole) payload.expected_role = expectedRole;
+    const data = await api.post('/auth/login', payload);
     setStoredToken(data.token);
     setUser(data.user);
     await loadSession();
