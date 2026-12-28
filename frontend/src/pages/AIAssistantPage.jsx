@@ -60,11 +60,19 @@ export default function AIAssistantPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-          <Cpu className="h-6 w-6 text-indigo-600" />
-          ServiceSphere AI Assistant
+          <Cpu className={`h-6 w-6 ${user?.role === 'customer' ? 'text-emerald-600' : user?.role === 'technician' ? 'text-violet-600' : 'text-blue-600'}`} />
+          {user?.role === 'customer'
+            ? 'AI Symptom Check'
+            : user?.role === 'technician'
+            ? 'AI Troubleshooting Assistant'
+            : 'AI Business & Diagnostic Insights'}
         </h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Scikit-learn issue classification, troubleshooting suggestions, OpenCV image damage screening, and business insights.
+          {user?.role === 'customer'
+            ? 'Describe your device problem or upload a photo for a quick preliminary check before visiting the shop.'
+            : user?.role === 'technician'
+            ? 'Classify fault symptoms, review troubleshooting checklists, and screen device photos with OpenCV.'
+            : 'Analyze recurring repair issues, spare-parts demand, visual damage screening, and shop performance insights.'}
         </p>
       </div>
 

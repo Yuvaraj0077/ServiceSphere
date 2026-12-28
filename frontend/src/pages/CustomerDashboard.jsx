@@ -37,7 +37,7 @@ export default function CustomerDashboard() {
             Track your mobile and computer repairs, approve estimates, and view invoices.
           </p>
         </div>
-        <Link to="/tickets?new=1" className="btn-primary">
+        <Link to="/tickets?new=1" className="btn-primary bg-emerald-600 hover:bg-emerald-700">
           <Plus className="h-4 w-4" />
           Submit Repair Request
         </Link>

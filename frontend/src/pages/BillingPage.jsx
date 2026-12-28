@@ -54,9 +54,13 @@ export default function BillingPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Billing &amp; Invoices</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          {isOwner ? 'Billing & Payments' : 'My Estimates & Invoices'}
+        </h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          View repair invoices, spare-parts breakdowns, payment history, and printable receipts.
+          {isOwner
+            ? 'Manage customer invoices, record card/cash/UPI payments, and print receipts.'
+            : 'Review your repair charges, spare-parts breakdown, payment status, and printable receipts.'}
         </p>
       </div>
 

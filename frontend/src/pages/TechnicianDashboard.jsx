@@ -83,7 +83,7 @@ export default function TechnicianDashboard() {
                     {t.device?.category}: {t.device?.brand} {t.device?.model} • Customer: {t.customer?.full_name} • Received {formatDate(t.created_at)}
                   </p>
                 </div>
-                <Link to={`/tickets/${t.id}`} className="btn-primary text-xs py-2 shrink-0">
+                <Link to={`/tickets/${t.id}`} className="btn-primary bg-violet-600 hover:bg-violet-700 text-xs py-2 shrink-0">
                   Open Job Workbench
                 </Link>
               </div>

@@ -163,16 +163,28 @@ export default function TicketsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {user?.role === 'technician' ? 'Assigned Repair Jobs' : 'Repair Tickets'}
+            {user?.role === 'technician'
+              ? 'Assigned Repair Jobs'
+              : user?.role === 'customer'
+              ? 'My Repair Requests'
+              : 'All Repair Requests'}
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Track, filter, and manage every repair from submission through delivery.
+            {user?.role === 'technician'
+              ? 'Inspect your assigned devices, log spare parts, and move jobs to completion.'
+              : user?.role === 'customer'
+              ? 'View your submitted repairs, approve estimates, and check pickup OTPs.'
+              : 'Manage incoming requests, assign technicians, approve estimates, and monitor turnaround.'}
           </p>
         </div>
         {(user?.role === 'customer' || user?.role === 'owner') && (
-          <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className={`btn-primary ${user?.role === 'customer' ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}
+          >
             <Plus className="h-4 w-4" />
-            New Repair Request
+            {user?.role === 'customer' ? 'Submit Repair Request' : 'Create Repair Ticket'}
           </button>
         )}
       </div>

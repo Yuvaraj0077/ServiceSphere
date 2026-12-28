@@ -69,14 +69,28 @@ export default function DevicesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Device Registry</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            {user?.role === 'technician'
+              ? 'Assigned Job Devices'
+              : user?.role === 'customer'
+              ? 'My Devices'
+              : 'Customer Device Registry'}
+          </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Centralized records of customer mobile phones, laptops, desktops, and tablets.
+            {user?.role === 'technician'
+              ? 'Hardware specifications and condition records for jobs assigned to you.'
+              : user?.role === 'customer'
+              ? 'Manage your saved phones, laptops, desktops, and tablets for faster repairs.'
+              : 'Centralized records of all customer mobile phones, laptops, desktops, and tablets.'}
           </p>
         </div>
         {(user?.role === 'customer' || user?.role === 'owner') && (
-          <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
-            <Plus className="h-4 w-4" /> Register Device
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className={`btn-primary ${user?.role === 'customer' ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}
+          >
+            <Plus className="h-4 w-4" /> {user?.role === 'customer' ? 'Add My Device' : 'Register Device'}
           </button>
         )}
       </div>
