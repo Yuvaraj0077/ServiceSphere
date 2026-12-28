@@ -413,6 +413,8 @@ def update_user(user_id):
     if "address" in data:
         user.address = (data["address"] or "").strip()
     if "role" in data and data["role"] in ROLE_NAMES:
+        if user.id == g.current_user.id and data["role"] != user.role:
+            return jsonify({"error": "You cannot change your own role."}), 400
         user.role = data["role"]
     if "is_active" in data:
         if user.id == g.current_user.id and not data["is_active"]:

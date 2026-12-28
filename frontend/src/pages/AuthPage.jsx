@@ -370,6 +370,12 @@ export default function AuthPage() {
                   </div>
                 )}
 
+                {selectedPortal === 'customer' && mode === 'register' && (
+                  <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                    This creates a <strong>Customer</strong> account. <strong>Shop Owner</strong> and <strong>Technician</strong> roles are managed inside <em>Team &amp; Customers</em>.
+                  </div>
+                )}
+
                 {selectedPortal === 'owner' && needsSetup && mode === 'setup' && (
                   <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
                     No Shop Owner exists yet. Complete this one-time setup to register your shop and unlock the platform.

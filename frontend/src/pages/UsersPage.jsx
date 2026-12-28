@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import Modal from '../components/Modal';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { formatDate } from '../lib/constants';
 
 export default function UsersPage() {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [roleFilter, setRoleFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -47,6 +49,17 @@ export default function UsersPage() {
       load();
     } catch (err) {
       setError(err.message || 'Could not update user status.');
+    }
+  };
+
+  const changeRole = async (u, nextRole) => {
+    if (nextRole === u.role) return;
+    setError('');
+    try {
+      await api.put(`/users/${u.id}`, { role: nextRole });
+      load();
+    } catch (err) {
+      setError(err.message || 'Could not update user role.');
     }
   };
 
@@ -116,9 +129,22 @@ export default function UsersPage() {
                       <p className="text-xs text-slate-400">{u.email}</p>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-700">
-                        {u.role}
-                      </span>
+                      {u.id === currentUser?.id ? (
+                        <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold uppercase text-blue-700">
+                          {u.role} (You)
+                        </span>
+                      ) : (
+                        <select
+                          aria-label={`Role for ${u.full_name}`}
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none"
+                          value={u.role}
+                          onChange={(e) => changeRole(u, e.target.value)}
+                        >
+                          <option value="customer">Customer</option>
+                          <option value="technician">Technician</option>
+                          <option value="owner">Shop Owner</option>
+                        </select>
+                      )}
                     </td>
                     <td className="px-5 py-3.5 text-xs text-slate-600">
                       {u.specialty && <p className="font-medium text-slate-800">{u.specialty}</p>}
