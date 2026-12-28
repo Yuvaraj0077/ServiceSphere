@@ -127,7 +127,6 @@ export default function AuthPage() {
     setSendingOtp(true);
     try {
       const payload = { email: form.email.trim(), purpose };
-      if (purpose === 'login_otp') payload.expected_role = selectedPortal;
       const res = await api.post('/auth/otp/send', payload);
       setOtpSent(true);
       setNotice(res.message || '6-digit OTP sent to your email.');
@@ -167,7 +166,7 @@ export default function AuthPage() {
         });
         navigate('/dashboard');
       } else if (mode === 'otp_login') {
-        await loginWithOtp(form.email, otpCode, selectedPortal);
+        await loginWithOtp(form.email, otpCode);
         navigate('/dashboard');
       } else if (mode === 'forgot') {
         const res = await api.post('/auth/otp/reset-password', {
@@ -181,7 +180,7 @@ export default function AuthPage() {
         setNewPassword('');
         setNotice(res.message || 'Password updated. You can now sign in.');
       } else {
-        await login(form.email, form.password, selectedPortal);
+        await login(form.email, form.password);
         navigate('/dashboard');
       }
     } catch (err) {
