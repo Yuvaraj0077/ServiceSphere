@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Save, Shield } from 'lucide-react';
+import LocationPicker from '../components/LocationPicker';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 
@@ -11,6 +12,8 @@ export default function SettingsPage() {
     phone: '',
     email: '',
     address: '',
+    latitude: null,
+    longitude: null,
     currency_symbol: '$',
     tax_rate: 8.5,
     default_labor_rate: 45,
@@ -75,8 +78,24 @@ export default function SettingsPage() {
             <input className="input-field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
           <div className="sm:col-span-2">
-            <label className="label-text">Shop Address</label>
-            <input className="input-field" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+            <LocationPicker
+              label="Shop Address & Map Location"
+              placeholder="Full shop address, street, area, landmark..."
+              value={{
+                address: form.address || '',
+                latitude: form.latitude ?? null,
+                longitude: form.longitude ?? null,
+                source: form.latitude != null ? 'manual' : '',
+              }}
+              onChange={(loc) =>
+                setForm((prev) => ({
+                  ...prev,
+                  address: loc.address,
+                  latitude: loc.latitude,
+                  longitude: loc.longitude,
+                }))
+              }
+            />
           </div>
         </div>
 

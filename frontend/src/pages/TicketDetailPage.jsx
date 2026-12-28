@@ -4,13 +4,16 @@ import {
   ArrowLeft,
   CheckCircle2,
   Cpu,
+  ExternalLink,
   Image as ImageIcon,
+  MapPin,
   Plus,
   Receipt,
   Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
+import LocationPicker, { buildGoogleMapsUrl, buildMapEmbedUrl } from '../components/LocationPicker';
 import StatusTimeline from '../components/StatusTimeline';
 import { useAuth } from '../context/AuthContext';
 import { api, resolveAssetUrl } from '../lib/api';
@@ -40,6 +43,8 @@ export default function TicketDetailPage() {
   const [estForm, setEstForm] = useState({ estimated_labor: 0, estimated_parts: 0, estimate_notes: '' });
   const [partPick, setPartPick] = useState({ part_id: '', quantity: 1 });
   const [uploading, setUploading] = useState(false);
+  const [editingLocation, setEditingLocation] = useState(false);
+  const [locForm, setLocForm] = useState({ address: '', latitude: null, longitude: null, source: '' });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,6 +62,12 @@ export default function TicketDetailPage() {
         estimated_labor: t.estimated_labor || 0,
         estimated_parts: t.estimated_parts || 0,
         estimate_notes: t.estimate_notes || '',
+      });
+      setLocForm({
+        address: t.service_address || '',
+        latitude: t.latitude ?? null,
+        longitude: t.longitude ?? null,
+        source: t.location_source || '',
       });
     } catch (err) {
       setError(err.message);
@@ -193,6 +204,22 @@ export default function TicketDetailPage() {
       });
       await load();
       flash('Invoice generated and sent to customer.');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleSaveLocation = async () => {
+    try {
+      const res = await api.put(`/tickets/${id}/location`, {
+        service_address: locForm.address,
+        latitude: locForm.latitude,
+        longitude: locForm.longitude,
+        location_source: locForm.source || 'manual',
+      });
+      setTicket(res.ticket);
+      setEditingLocation(false);
+      flash('Location saved.');
     } catch (err) {
       setError(err.message);
     }
@@ -675,6 +702,65 @@ export default function TicketDetailPage() {
                   <span>{formatCurrency(ticket.estimated_total, symbol)}</span>
                 </div>
               </div>
+            )}
+          </div>
+
+          {/* Service / Pickup Location Card */}
+          <div className="card p-5 space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <MapPin className="h-4 w-4 text-blue-600" />
+                Location
+              </h3>
+              {(isCustomer || isOwner) && (
+                <button
+                  type="button"
+                  onClick={() => setEditingLocation(!editingLocation)}
+                  className="text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  {editingLocation ? 'Cancel' : ticket.service_address ? 'Change' : 'Add'}
+                </button>
+              )}
+            </div>
+
+            {editingLocation ? (
+              <div className="space-y-3">
+                <LocationPicker
+                  label="Select Location"
+                  value={locForm}
+                  onChange={setLocForm}
+                />
+                <button type="button" onClick={handleSaveLocation} className="btn-primary w-full text-xs">
+                  Save Location
+                </button>
+              </div>
+            ) : ticket.service_address || (ticket.latitude != null && ticket.longitude != null) ? (
+              <div className="space-y-2.5">
+                <p className="text-slate-700 leading-relaxed">{ticket.service_address || `${ticket.latitude}, ${ticket.longitude}`}</p>
+                {ticket.latitude != null && ticket.longitude != null && (
+                  <iframe
+                    title="Ticket location map"
+                    src={buildMapEmbedUrl(ticket.latitude, ticket.longitude)}
+                    className="w-full h-36 rounded-lg border border-slate-200"
+                    loading="lazy"
+                  />
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
+                    {ticket.location_source || 'manual'}
+                  </span>
+                  <a
+                    href={buildGoogleMapsUrl(ticket.latitude, ticket.longitude, ticket.service_address)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+                  >
+                    Open in Maps <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <p className="text-slate-500">No pickup/service location added yet.</p>
             )}
           </div>
 

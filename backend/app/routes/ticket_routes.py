@@ -30,6 +30,15 @@ def _can_access_ticket(user, ticket):
     return False
 
 
+def _parse_coord(value):
+    if value in (None, ""):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 @ticket_bp.route("", methods=["GET"])
 @token_required
 def list_tickets():
@@ -39,9 +48,7 @@ def list_tickets():
     if user.role == "customer":
         query = query.filter_by(customer_id=user.id)
     elif user.role == "technician":
-        if request.args.get("scope") == "all":
-            pass
-        else:
+        if request.args.get("scope") != "all":
             query = query.filter_by(technician_id=user.id)
 
     status = (request.args.get("status") or "").strip()
@@ -69,6 +76,7 @@ def list_tickets():
             if search in t.ticket_number.lower()
             or search in t.title.lower()
             or search in t.reported_problem.lower()
+            or search in (t.service_address or "").lower()
             or (t.device and (search in t.device.brand.lower() or search in t.device.model.lower()))
             or (t.customer and search in t.customer.full_name.lower())
         ]
@@ -89,7 +97,6 @@ def create_ticket():
     if not title:
         title = reported_problem[:70]
 
-    # Resolve customer
     customer_id = user.id
     if user.role == "owner" and data.get("customer_id"):
         cust = User.query.get(int(data["customer_id"]))
@@ -97,7 +104,6 @@ def create_ticket():
             return jsonify({"error": "Customer not found."}), 404
         customer_id = cust.id
 
-    # Resolve existing device or create inline
     device = None
     if data.get("device_id"):
         device = Device.query.get(int(data["device_id"]))
@@ -135,6 +141,13 @@ def create_ticket():
     if priority not in {"low", "normal", "high", "urgent"}:
         priority = "normal"
 
+    service_address = (data.get("service_address") or "").strip()
+    latitude = _parse_coord(data.get("latitude"))
+    longitude = _parse_coord(data.get("longitude"))
+    location_source = (data.get("location_source") or "").strip().lower()
+    if location_source not in {"auto", "manual"}:
+        location_source = "manual" if service_address else ""
+
     ticket = RepairTicket(
         ticket_number=generate_ticket_number(),
         customer_id=customer_id,
@@ -143,6 +156,10 @@ def create_ticket():
         title=title,
         reported_problem=reported_problem,
         device_condition=(data.get("device_condition") or device.condition or "").strip(),
+        service_address=service_address,
+        latitude=latitude,
+        longitude=longitude,
+        location_source=location_source,
         priority=priority,
         status="Request Submitted",
         ai_category=ai_result.get("category", ""),
@@ -193,6 +210,33 @@ def get_ticket(ticket_id):
     if not _can_access_ticket(g.current_user, ticket):
         return jsonify({"error": "Forbidden"}), 403
     return jsonify({"ticket": ticket.to_dict(include_details=True), "statuses": REPAIR_STATUSES})
+
+
+@ticket_bp.route("/<int:ticket_id>/location", methods=["PUT"])
+@token_required
+def update_location(ticket_id):
+    ticket = RepairTicket.query.get_or_404(ticket_id)
+    user = g.current_user
+    if user.role not in {"customer", "owner"} or (user.role == "customer" and ticket.customer_id != user.id):
+        return jsonify({"error": "Forbidden"}), 403
+
+    data = request.get_json(silent=True) or {}
+    ticket.service_address = (data.get("service_address") or "").strip()
+    source = (data.get("location_source") or "manual").strip().lower()
+    ticket.location_source = source if source in {"auto", "manual"} else "manual"
+
+    for coord in ("latitude", "longitude"):
+        val = data.get(coord)
+        if val in (None, ""):
+            setattr(ticket, coord, None)
+        else:
+            try:
+                setattr(ticket, coord, float(val))
+            except (TypeError, ValueError):
+                return jsonify({"error": f"Invalid {coord} value."}), 400
+
+    db.session.commit()
+    return jsonify({"ticket": ticket.to_dict(include_details=True)})
 
 
 @ticket_bp.route("/<int:ticket_id>/assign", methods=["PUT"])

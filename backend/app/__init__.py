@@ -52,9 +52,47 @@ def create_app(config_class=Config):
 
     with app.app_context():
         db.create_all()
+        _ensure_location_columns(db)
         if app.config.get("SEED_DEMO_DATA", True):
             from app.seed import seed_database
 
             seed_database()
 
     return app
+
+
+def _ensure_location_columns(database):
+    """Add location columns idempotently to existing SQLite or PostgreSQL tables."""
+    from sqlalchemy import inspect, text
+
+    migrations = {
+        "users": [
+            ("latitude", "DOUBLE PRECISION", "REAL"),
+            ("longitude", "DOUBLE PRECISION", "REAL"),
+        ],
+        "shop_settings": [
+            ("latitude", "DOUBLE PRECISION", "REAL"),
+            ("longitude", "DOUBLE PRECISION", "REAL"),
+        ],
+        "repair_tickets": [
+            ("service_address", "TEXT DEFAULT ''", "TEXT DEFAULT ''"),
+            ("latitude", "DOUBLE PRECISION", "REAL"),
+            ("longitude", "DOUBLE PRECISION", "REAL"),
+            ("location_source", "VARCHAR(20) DEFAULT ''", "TEXT DEFAULT ''"),
+        ],
+    }
+
+    dialect = database.engine.dialect.name
+    inspector = inspect(database.engine)
+    existing_tables = set(inspector.get_table_names())
+
+    with database.engine.begin() as conn:
+        for table, cols in migrations.items():
+            if table not in existing_tables:
+                continue
+            existing_cols = {c["name"] for c in inspector.get_columns(table)}
+            for col_name, pg_type, sqlite_type in cols:
+                if col_name in existing_cols:
+                    continue
+                col_type = pg_type if dialect == "postgresql" else sqlite_type
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_type}"))

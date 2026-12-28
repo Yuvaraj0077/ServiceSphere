@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Cpu, Plus, Search, Upload, Wrench } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
+import LocationPicker from '../components/LocationPicker';
 import Modal from '../components/Modal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -44,6 +45,10 @@ export default function TicketsPage() {
     title: '',
     reported_problem: '',
     priority: 'normal',
+    service_address: '',
+    latitude: null,
+    longitude: null,
+    location_source: '',
   });
 
   const loadTickets = useCallback(async () => {
@@ -106,6 +111,10 @@ export default function TicketsPage() {
         reported_problem: form.reported_problem,
         device_condition: form.device_condition,
         priority: form.priority,
+        service_address: form.service_address,
+        latitude: form.latitude,
+        longitude: form.longitude,
+        location_source: form.location_source,
       };
       if (user?.role === 'owner' && form.customer_id) {
         payload.customer_id = Number(form.customer_id);
@@ -432,6 +441,27 @@ export default function TicketsPage() {
               placeholder="e.g., Minor scratches on frame, screen cracked at top-right"
               value={form.device_condition}
               onChange={(e) => setForm({ ...form, device_condition: e.target.value })}
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <LocationPicker
+              label="Service / Pickup Location (Optional)"
+              value={{
+                address: form.service_address,
+                latitude: form.latitude,
+                longitude: form.longitude,
+                source: form.location_source,
+              }}
+              onChange={(loc) =>
+                setForm((prev) => ({
+                  ...prev,
+                  service_address: loc.address,
+                  latitude: loc.latitude,
+                  longitude: loc.longitude,
+                  location_source: loc.source,
+                }))
+              }
             />
           </div>
 

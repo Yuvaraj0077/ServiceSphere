@@ -25,6 +25,8 @@ class User(db.Model):
     role = db.Column(db.String(30), nullable=False, default="customer", index=True)
     specialty = db.Column(db.String(120), default="")
     address = db.Column(db.String(255), default="")
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -37,6 +39,8 @@ class User(db.Model):
             "role": self.role,
             "specialty": self.specialty or "",
             "address": self.address or "",
+            "latitude": self.latitude,
+            "longitude": self.longitude,
             "is_active": self.is_active,
             "created_at": iso(self.created_at),
         }
@@ -46,11 +50,13 @@ class ShopSetting(db.Model):
     __tablename__ = "shop_settings"
 
     id = db.Column(db.Integer, primary_key=True)
-    shop_name = db.Column(db.String(120), default="ServiceSphere Repair Center", nullable=False)
+    shop_name = db.Column(db.String(120), default="ServiceSphere", nullable=False)
     tagline = db.Column(db.String(200), default="One Platform. Every Repair. Better Management.")
-    phone = db.Column(db.String(40), default="+1 (555) 234-8910")
-    email = db.Column(db.String(160), default="support@servicesphere.local")
-    address = db.Column(db.String(255), default="420 Tech Park Avenue, Suite 200")
+    phone = db.Column(db.String(40), default="")
+    email = db.Column(db.String(160), default="")
+    address = db.Column(db.String(255), default="")
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
     currency_symbol = db.Column(db.String(10), default="$")
     tax_rate = db.Column(db.Float, default=10.0)
     default_labor_rate = db.Column(db.Float, default=45.0)
@@ -67,6 +73,8 @@ class ShopSetting(db.Model):
             "phone": self.phone,
             "email": self.email,
             "address": self.address,
+            "latitude": self.latitude,
+            "longitude": self.longitude,
             "currency_symbol": self.currency_symbol,
             "tax_rate": self.tax_rate,
             "default_labor_rate": self.default_labor_rate,
@@ -121,6 +129,10 @@ class RepairTicket(db.Model):
     title = db.Column(db.String(180), nullable=False)
     reported_problem = db.Column(db.Text, nullable=False)
     device_condition = db.Column(db.String(200), default="")
+    service_address = db.Column(db.Text, default="")
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
+    location_source = db.Column(db.String(20), default="")  # auto, manual
     priority = db.Column(db.String(20), default="normal")  # low, normal, high, urgent
     status = db.Column(db.String(60), default="Request Submitted", nullable=False, index=True)
 
@@ -192,6 +204,10 @@ class RepairTicket(db.Model):
             "title": self.title,
             "reported_problem": self.reported_problem,
             "device_condition": self.device_condition or "",
+            "service_address": self.service_address or "",
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "location_source": self.location_source or "",
             "priority": self.priority,
             "status": self.status,
             "inspection_notes": self.inspection_notes or "",

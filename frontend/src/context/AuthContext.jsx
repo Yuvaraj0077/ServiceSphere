@@ -59,6 +59,15 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const setupOwner = async (payload) => {
+    const data = await api.post('/auth/setup', payload);
+    setStoredToken(data.token);
+    setUser(data.user);
+    if (data.settings) setSettings(data.settings);
+    await loadSession();
+    return data.user;
+  };
+
   const logout = () => {
     setStoredToken(null);
     setUser(null);
@@ -75,6 +84,7 @@ export function AuthProvider({ children }) {
     refreshNotifications,
     login,
     register,
+    setupOwner,
     logout,
     reloadSession: loadSession,
   };

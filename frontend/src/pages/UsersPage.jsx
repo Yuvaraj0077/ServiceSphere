@@ -9,7 +9,7 @@ export default function UsersPage() {
   const [roleFilter, setRoleFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({ full_name: '', email: '', phone: '', specialty: '', role: 'technician', password: 'Password123!' });
+  const [form, setForm] = useState({ full_name: '', email: '', phone: '', specialty: '', role: 'technician', password: '' });
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -33,7 +33,7 @@ export default function UsersPage() {
     try {
       await api.post('/users', form);
       setModalOpen(false);
-      setForm({ full_name: '', email: '', phone: '', specialty: '', role: 'technician', password: 'Password123!' });
+      setForm({ full_name: '', email: '', phone: '', specialty: '', role: 'technician', password: '' });
       load();
     } catch (err) {
       setError(err.message);
@@ -168,8 +168,8 @@ export default function UsersPage() {
             </div>
           </div>
           <div>
-            <label className="label-text">Temporary Password</label>
-            <input required minLength={6} className="input-field" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+            <label className="label-text">Password (min 8 characters)</label>
+            <input type="password" required minLength={8} placeholder="Set a secure password" className="input-field" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>

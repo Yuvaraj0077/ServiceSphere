@@ -7,6 +7,78 @@ from app.utils import get_shop_settings
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
 
 
+@auth_bp.route("/auth/setup-status", methods=["GET"])
+def setup_status():
+    has_owner = User.query.filter_by(role="owner").first() is not None
+    return jsonify({"needs_setup": not has_owner})
+
+
+@auth_bp.route("/auth/setup", methods=["POST"])
+def initial_owner_setup():
+    if User.query.filter_by(role="owner").first() is not None:
+        return jsonify({"error": "Initial setup has already been completed."}), 403
+
+    data = request.get_json(silent=True) or {}
+    full_name = (data.get("full_name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    shop_name = (data.get("shop_name") or "").strip()
+    phone = (data.get("phone") or "").strip()
+    address = (data.get("address") or "").strip()
+
+    if not full_name or not email or not password:
+        return jsonify({"error": "Full name, email, and password are required."}), 400
+    if len(password) < 8:
+        return jsonify({"error": "Administrator password must be at least 8 characters."}), 400
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "An account with this email already exists."}), 409
+
+    latitude = None
+    longitude = None
+    if data.get("latitude") not in (None, ""):
+        try:
+            latitude = float(data["latitude"])
+        except (TypeError, ValueError):
+            latitude = None
+    if data.get("longitude") not in (None, ""):
+        try:
+            longitude = float(data["longitude"])
+        except (TypeError, ValueError):
+            longitude = None
+
+    owner = User(
+        full_name=full_name,
+        email=email,
+        phone=phone,
+        address=address,
+        latitude=latitude,
+        longitude=longitude,
+        password_hash=hash_password(password),
+        role="owner",
+        specialty="Shop Operations & Administration",
+        is_active=True,
+    )
+    db.session.add(owner)
+
+    settings = get_shop_settings()
+    if shop_name:
+        settings.shop_name = shop_name
+    if phone:
+        settings.phone = phone
+    if email:
+        settings.email = email
+    if address:
+        settings.address = address
+    if latitude is not None:
+        settings.latitude = latitude
+    if longitude is not None:
+        settings.longitude = longitude
+
+    db.session.commit()
+    token = create_access_token(owner)
+    return jsonify({"token": token, "user": owner.to_dict(), "settings": settings.to_dict()}), 201
+
+
 @auth_bp.route("/auth/register", methods=["POST"])
 def register():
     data = request.get_json(silent=True) or {}
@@ -24,11 +96,26 @@ def register():
         return jsonify({"error": "An account with this email already exists."}), 409
 
     # Public registration always creates a customer account for safety
+    latitude = None
+    longitude = None
+    if data.get("latitude") not in (None, ""):
+        try:
+            latitude = float(data["latitude"])
+        except (TypeError, ValueError):
+            latitude = None
+    if data.get("longitude") not in (None, ""):
+        try:
+            longitude = float(data["longitude"])
+        except (TypeError, ValueError):
+            longitude = None
+
     user = User(
         full_name=full_name,
         email=email,
         phone=phone,
         address=address,
+        latitude=latitude,
+        longitude=longitude,
         password_hash=hash_password(password),
         role="customer",
         is_active=True,
@@ -112,12 +199,14 @@ def create_user():
     full_name = (data.get("full_name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     role = (data.get("role") or "technician").strip().lower()
-    password = data.get("password") or "Password123!"
+    password = data.get("password") or ""
 
     if role not in {"owner", "technician", "customer"}:
         return jsonify({"error": "Invalid role."}), 400
-    if not full_name or not email:
-        return jsonify({"error": "Full name and email are required."}), 400
+    if not full_name or not email or not password:
+        return jsonify({"error": "Full name, email, and password are required."}), 400
+    if len(password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters."}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "Email already exists."}), 409
 
@@ -190,6 +279,16 @@ def update_settings():
     for bool_field in ("ai_auto_classify", "ai_image_assist"):
         if bool_field in data:
             setattr(settings, bool_field, bool(data[bool_field]))
+    for coord_field in ("latitude", "longitude"):
+        if coord_field in data:
+            val = data[coord_field]
+            if val in (None, ""):
+                setattr(settings, coord_field, None)
+            else:
+                try:
+                    setattr(settings, coord_field, float(val))
+                except (TypeError, ValueError):
+                    pass
 
     db.session.commit()
     return jsonify({"settings": settings.to_dict()})
